@@ -1,0 +1,201 @@
+/**
+ * Database side of "Scouted by others" (rules live in src/lib/scouting.ts).
+ * Everything here runs on the server only.
+ */
+
+import { prisma } from "@/lib/db";
+import type { MetricKey, MetricVector, PositionGroup } from "@/lib/metrics";
+import { displayMatchPercent, rankMatches } from "@/lib/matching";
+import { loadProCandidates } from "@/lib/pros";
+import {
+  blendRatings,
+  countRaters,
+  newScoutToken,
+  scoutGaps,
+  topTwo,
+  type ScoutRole,
+} from "@/lib/scouting";
+import { SCOUT_BARS, SCOUT_TIPS } from "@/data/scouting";
+import { PRACTICE_HABITS } from "@/data/practice-habits";
+import { METRIC_LABELS } from "@/components/metric-labels";
+
+/** The player's scouting link, created the first time they need one. */
+export async function ensureScoutLink(userId: string) {
+  const existing = await prisma.scoutLink.findUnique({ where: { userId } });
+  if (existing) return existing;
+  // Tokens are random; a clash is astronomically unlikely, but retry anyway.
+  for (let i = 0; i < 3; i++) {
+    try {
+      return await prisma.scoutLink.create({ data: { userId, token: newScoutToken() } });
+    } catch (err) {
+      const again = await prisma.scoutLink.findUnique({ where: { userId } });
+      if (again) return again; // created by a parallel request
+      if (i === 2) throw err;
+    }
+  }
+  throw new Error("unreachable");
+}
+
+export interface VisibleRating {
+  id: string;
+  role: ScoutRole;
+  metrics: MetricVector;
+  strengthKey: string;
+  strengthNote: string;
+  weaknessKey: string;
+  weaknessNote: string;
+  updatedAt: Date;
+}
+
+/** Ratings that count: everything the player hasn't reported. Newest first. */
+export async function loadVisibleRatings(linkId: string): Promise<VisibleRating[]> {
+  const rows = await prisma.scoutRating.findMany({
+    where: { linkId, hidden: false },
+    orderBy: { updatedAt: "desc" },
+  });
+  return rows.map((r) => ({
+    id: r.id,
+    role: r.role,
+    metrics: r.metrics as MetricVector,
+    strengthKey: r.strengthKey,
+    strengthNote: r.strengthNote,
+    weaknessKey: r.weaknessKey,
+    weaknessNote: r.weaknessNote,
+    updatedAt: r.updatedAt,
+  }));
+}
+
+/** What the recruiting profile shows: the blend, who rated, and an approved coach quote. */
+export async function loadScoutedForProfile(userId: string) {
+  const link = await prisma.scoutLink.findUnique({ where: { userId } });
+  if (!link) return null;
+  const ratings = await loadVisibleRatings(link.id);
+  const blended = blendRatings(ratings);
+  if (!blended) return null;
+  const coach = link.showCoachComments ? ratings.find((r) => r.role === "COACH") : undefined;
+  return {
+    metrics: blended,
+    counts: countRaters(ratings),
+    coachQuote: coach ? { key: coach.strengthKey, text: coach.strengthNote } : null,
+  };
+}
+
+// ─────────────────────── The "What others see" tab ───────────────────────
+
+export interface ScoutComment {
+  ratingId: string;
+  kind: "Strength" | "To work on";
+  label: string;
+  text: string;
+}
+
+export interface ScoutedPanelData {
+  link: string;
+  counts: { coaches: number; teammates: number };
+  total: number;
+  unlocked: boolean;
+  selfLabel: string;
+  rows: { key: MetricKey; label: string; self: number; others: number | null }[];
+  insight: string | null;
+  hiddenStrengths: { label: string; gap: number; tip: string }[];
+  blindSpots: { label: string; gap: number; tip: string }[];
+  teammateComments: ScoutComment[];
+  coachComments: ScoutComment[];
+  showCoachComments: boolean;
+  practice: { metricLabel: string; title: string; detail: string } | null;
+  reminders: { on: boolean; next: string | null; due: boolean };
+  scoutedMatch: { knownAs: string; archetype: string; matchPercent: number } | null;
+  selfMatch: { knownAs: string; matchPercent: number };
+}
+
+const joinAnd = (a: string, b: string) => `${a} and ${b}`;
+
+export async function buildScoutedPanel(args: {
+  userId: string;
+  appUrl: string;
+  self: MetricVector;
+  selfIsFilm: boolean;
+  position: PositionGroup;
+  selfMatch: { knownAs: string; matchPercent: number };
+}): Promise<ScoutedPanelData> {
+  const link = await ensureScoutLink(args.userId);
+  const ratings = await loadVisibleRatings(link.id);
+  const counts = countRaters(ratings);
+  const others = blendRatings(ratings);
+
+  const rows = SCOUT_BARS.map(({ key }) => ({
+    key,
+    label: METRIC_LABELS[key],
+    self: Math.round(args.self[key]),
+    others: others ? others[key] : null,
+  }));
+
+  let insight: string | null = null;
+  let hiddenStrengths: ScoutedPanelData["hiddenStrengths"] = [];
+  let blindSpots: ScoutedPanelData["blindSpots"] = [];
+  let practice: ScoutedPanelData["practice"] = null;
+  let scoutedMatch: ScoutedPanelData["scoutedMatch"] = null;
+
+  if (others) {
+    const mine = topTwo(args.self);
+    const theirs = topTwo(others);
+    const l = (k: MetricKey) => METRIC_LABELS[k];
+    insight =
+      new Set([...mine, ...theirs]).size === 2
+        ? `You and your scouts agree: ${joinAnd(l(theirs[0]), l(theirs[1]))} are your best.`
+        : `You rate yourself highest in ${joinAnd(l(mine[0]), l(mine[1]))}. Your scouts rate you highest in ${joinAnd(l(theirs[0]), l(theirs[1]))}.`;
+
+    const gaps = scoutGaps(args.self, others);
+    hiddenStrengths = gaps.hiddenStrengths.map((g) => ({ label: l(g.key), gap: g.gap, tip: SCOUT_TIPS[g.key].hidden }));
+    blindSpots = gaps.blindSpots.map((g) => ({ label: l(g.key), gap: g.gap, tip: SCOUT_TIPS[g.key].blind }));
+
+    const worst = gaps.blindSpots[0]?.key;
+    if (worst) practice = { metricLabel: l(worst), ...PRACTICE_HABITS[worst][0] };
+
+    const [best] = rankMatches(others, args.position, await loadProCandidates());
+    if (best) {
+      const pro = await prisma.proPlayer.findUnique({ where: { id: best.pro.id }, select: { archetype: true } });
+      scoutedMatch = {
+        knownAs: best.pro.knownAs,
+        archetype: pro?.archetype ?? "",
+        matchPercent: displayMatchPercent(best.similarity),
+      };
+    }
+  }
+
+  // Comments only once results unlock, so a single rater can't be singled out.
+  const comments = (role: ScoutRole) =>
+    others
+      ? ratings
+          .filter((r) => r.role === role)
+          .flatMap((r): ScoutComment[] => [
+            { ratingId: r.id, kind: "Strength", label: METRIC_LABELS[r.strengthKey as MetricKey], text: r.strengthNote },
+            { ratingId: r.id, kind: "To work on", label: METRIC_LABELS[r.weaknessKey as MetricKey], text: r.weaknessNote },
+          ])
+      : [];
+
+  return {
+    link: `${args.appUrl}/rate/${link.token}`,
+    counts,
+    total: ratings.length,
+    unlocked: !!others,
+    selfLabel: args.selfIsFilm ? "Your film" : "Your self-scout",
+    rows,
+    insight,
+    hiddenStrengths,
+    blindSpots,
+    teammateComments: comments("TEAMMATE"),
+    coachComments: comments("COACH"),
+    showCoachComments: link.showCoachComments,
+    practice,
+    reminders: {
+      on: link.remindRerate,
+      next: link.rerateAt
+        ? link.rerateAt.toLocaleDateString("en-US", { month: "short", day: "numeric" })
+        : null,
+      due: link.remindRerate && !!link.rerateAt && link.rerateAt.getTime() <= Date.now(),
+    },
+    scoutedMatch,
+    selfMatch: args.selfMatch,
+  };
+}

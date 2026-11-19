@@ -4,7 +4,9 @@ import { notFound } from "next/navigation";
 import { auth } from "@clerk/nextjs/server";
 import { prisma } from "@/lib/db";
 import { METRIC_KEYS, type MetricVector, type PositionGroup } from "@/lib/metrics";
-import { bestPositions, displayMatchPercent } from "@/lib/matching";
+import { bestPositions, displayMatchPercent, rankMatches } from "@/lib/matching";
+import { loadScoutedForProfile } from "@/lib/scout-data";
+import { describeRaters } from "@/lib/scouting";
 import { loadProCandidates } from "@/lib/pros";
 import { loadFilmBreakdown } from "@/lib/film";
 import { statLine } from "@/lib/film-stats";
@@ -63,10 +65,25 @@ export default async function PlayerProfilePage({
   const metrics = (assessment?.metrics as MetricVector | null) ?? null;
   const filmVerified = !!assessment && assessment.inputType !== "QUESTIONNAIRE";
 
+  const candidates = await loadProCandidates();
   const fits =
-    metrics && athlete
-      ? bestPositions(metrics, athlete.positionGroup as PositionGroup, await loadProCandidates())
-      : [];
+    metrics && athlete ? bestPositions(metrics, athlete.positionGroup as PositionGroup, candidates) : [];
+
+  // Coach + teammate ratings lead when there are enough of them (docs/11).
+  const scouted = await loadScoutedForProfile(profile.userId);
+  const scoutedMatch =
+    scouted && athlete ? rankMatches(scouted.metrics, athlete.positionGroup as PositionGroup, candidates)[0] : undefined;
+  const ratedBy = scouted
+    ? [
+        scouted.counts.coaches ? (scouted.counts.coaches === 1 ? "coach" : `${scouted.counts.coaches} coaches`) : null,
+        scouted.counts.teammates
+          ? `${scouted.counts.teammates} teammate${scouted.counts.teammates === 1 ? "" : "s"}`
+          : null,
+      ]
+        .filter(Boolean)
+        .join(" + ")
+    : null;
+  const shownMetrics = scouted?.metrics ?? metrics;
   const film = profile.featuredAssessmentId
     ? await loadFilmBreakdown(profile.userId, profile.featuredAssessmentId)
     : null;
@@ -107,10 +124,25 @@ export default async function PlayerProfilePage({
                 {[profile.team, profile.location].filter(Boolean).join(" · ")}
               </p>
             )}
-            {match && (
+            {ratedBy && (
+              <p className="mt-4 inline-block border border-good/40 bg-good/10 px-3 py-1 font-mono text-xs font-semibold text-good">
+                ✓ Rated by {ratedBy}
+              </p>
+            )}
+            {scoutedMatch && (
               <div className="mt-6 flex flex-wrap items-center gap-3">
                 <span className="rounded-full border border-cobalt/40 bg-cobalt/10 px-4 py-2 text-sm">
-                  Plays like <span className="font-bold text-cobalt">{match.proPlayer.knownAs}</span>{" "}
+                  Scouted as <span className="font-bold text-cobalt">{scoutedMatch.pro.knownAs}</span> ·{" "}
+                  {displayMatchPercent(scoutedMatch.similarity)}%
+                </span>
+                <span className="text-sm text-soft">from ratings by {describeRaters(scouted!.counts)}</span>
+              </div>
+            )}
+            {match && (
+              <div className={`${scoutedMatch ? "mt-3" : "mt-6"} flex flex-wrap items-center gap-3`}>
+                <span className="rounded-full border border-cobalt/40 bg-cobalt/10 px-4 py-2 text-sm">
+                  {scoutedMatch ? "Self-scout:" : "Plays like"}{" "}
+                  <span className="font-bold text-cobalt">{match.proPlayer.knownAs}</span>{" "}
                   · {displayMatchPercent(match.similarity)}%
                 </span>
                 <span className="text-sm text-soft">{match.proPlayer.archetype}</span>
@@ -148,12 +180,26 @@ export default async function PlayerProfilePage({
             </section>
           )}
 
-          {metrics && (
+          {scouted?.coachQuote && (
+            <section className="mt-8 border-l-[3px] border-cobalt pl-4">
+              <p className="text-lg leading-snug">&ldquo;{scouted.coachQuote.text}&rdquo;</p>
+              <p className="mt-2 text-sm text-soft">
+                Their coach, on {athlete?.displayName.split(/\s+/)[0] ?? "the player"}&apos;s strongest rating:{" "}
+                {METRIC_LABELS[scouted.coachQuote.key as keyof typeof METRIC_LABELS] ?? scouted.coachQuote.key}
+              </p>
+            </section>
+          )}
+
+          {shownMetrics && (
             <section className="mt-8">
-              <div className="mb-3 flex items-baseline justify-between">
+              <div className="mb-3 flex flex-wrap items-baseline justify-between gap-2">
                 <h2 className="text-lg font-bold">Attribute ratings</h2>
-                <span className={`text-xs ${filmVerified ? "text-cobalt" : "text-soft"}`}>
-                  {filmVerified ? "Verified by film" : "Self-reported (questionnaire)"}
+                <span className={`text-xs ${scouted || filmVerified ? "text-cobalt" : "text-soft"}`}>
+                  {scouted
+                    ? `Scouted by ${describeRaters(scouted.counts)}${metrics ? ` · tick = ${filmVerified ? "film" : "self-scout"}` : ""}`
+                    : filmVerified
+                      ? "Verified by film"
+                      : "Self-scout (questionnaire)"}
                 </span>
               </div>
               <div className="grid gap-x-8 gap-y-3 sm:grid-cols-2">
@@ -161,10 +207,17 @@ export default async function PlayerProfilePage({
                   <div key={k}>
                     <div className="flex justify-between text-sm">
                       <span className="text-ink-2">{METRIC_LABELS[k]}</span>
-                      <span className="font-semibold">{metrics[k]}</span>
+                      <span className="font-semibold">{Math.round(shownMetrics[k])}</span>
                     </div>
-                    <div className="mt-1 h-2 rounded-full bg-track">
-                      <div className="h-2 rounded-full bg-cobalt" style={{ width: `${metrics[k]}%` }} />
+                    <div className="relative mt-1 h-2 rounded-full bg-track">
+                      <div className="h-2 rounded-full bg-cobalt" style={{ width: `${shownMetrics[k]}%` }} />
+                      {scouted && metrics && (
+                        <i
+                          className="absolute -top-0.5 h-3 w-0.5 bg-ink"
+                          style={{ left: `${metrics[k]}%` }}
+                          title={`${filmVerified ? "Film" : "Self-scout"}: ${Math.round(metrics[k])}`}
+                        />
+                      )}
                     </div>
                   </div>
                 ))}
@@ -181,7 +234,8 @@ export default async function PlayerProfilePage({
           )}
 
           <footer className="mt-12 border-t border-rule pt-6 text-center text-xs text-faint">
-            Ratings are estimates from game film or a player questionnaire — a starting point
+            Ratings are estimates from game film, a player questionnaire, or anonymous ratings
+            from the player&apos;s coach and teammates — a starting point
             for scouting, not an official evaluation.
             <div className="mt-4">
               <Link href="/" className="text-soft underline hover:text-cobalt">

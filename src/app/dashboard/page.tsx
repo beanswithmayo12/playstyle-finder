@@ -16,6 +16,7 @@ import { AutoRefresh } from "@/components/auto-refresh";
 import { loadFilmBreakdown } from "@/lib/film";
 import { statLine } from "@/lib/film-stats";
 import { weeklyPracticeFocus } from "@/data/practice-habits";
+import { buildScoutedPanel } from "@/lib/scout-data";
 
 export const dynamic = "force-dynamic";
 
@@ -109,6 +110,17 @@ export default async function DashboardPage({
 
   const { reveal } = await searchParams;
   const appUrl = process.env.NEXT_PUBLIC_APP_URL ?? "http://localhost:3000";
+  const matchPercent = displayMatchPercent(match.similarity);
+
+  // Coach and teammate ratings: how others see this player (docs/11).
+  const scouted = await buildScoutedPanel({
+    userId: user.id,
+    appUrl,
+    self: athleteMetrics,
+    selfIsFilm: assessment.inputType !== "QUESTIONNAIRE",
+    position,
+    selfMatch: { knownAs: match.proPlayer.knownAs, matchPercent },
+  });
 
   return (
     <>
@@ -122,7 +134,7 @@ export default async function DashboardPage({
         reportDate={reportDate}
         athleteOvr={buildOverall(athleteMetrics, position)}
         proOvr={buildOverall(proMetrics, match.proPlayer.positionGroup as PositionGroup)}
-        matchPercent={displayMatchPercent(match.similarity)}
+        matchPercent={matchPercent}
         pro={{
           knownAs: match.proPlayer.knownAs,
           archetype: match.proPlayer.archetype,
@@ -154,6 +166,7 @@ export default async function DashboardPage({
         film={filmPanel}
         practiceFocus={practiceFocus}
         recruiting={user.recruiting ?? null}
+        scouted={scouted}
       />
     </>
   );

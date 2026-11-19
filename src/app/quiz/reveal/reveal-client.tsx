@@ -101,9 +101,9 @@ export function RevealClient({ proNames }: { proNames: string[] }) {
       <SiteHeader />
       {!isLoaded ? null : !isSignedIn ? (
         <SignUpStage
-          steps={["Quiz", "Account", "Your report"]}
+          steps={["Self-scout", "Account", "Your report"]}
           current={1}
-          eyebrow={position ? `Quiz complete · ${position}` : "Quiz complete"}
+          eyebrow={position ? `Self-scout complete · ${position}` : "Self-scout complete"}
           heading="Your pro twin is one step away."
           lede="Create your free account and we'll reveal which pro plays like you, plus the full breakdown."
           teaser={teaser}
@@ -111,7 +111,7 @@ export function RevealClient({ proNames }: { proNames: string[] }) {
           <SignUp routing="hash" forceRedirectUrl="/quiz/reveal" />
         </SignUpStage>
       ) : status === "error" ? (
-        <SignUpStage steps={["Quiz", "Account", "Your report"]} current={2} heading="Something went wrong." lede="Your answers are safe. Let's try that again.">
+        <SignUpStage steps={["Self-scout", "Account", "Your report"]} current={2} heading="Something went wrong." lede="Your answers are safe. Let's try that again.">
           {errorDetail && (
             <p className="max-w-md border border-bad/30 bg-bad/10 p-3 font-mono text-xs text-bad">{errorDetail}</p>
           )}
@@ -128,7 +128,7 @@ export function RevealClient({ proNames }: { proNames: string[] }) {
         </SignUpStage>
       ) : (
         <SignUpStage
-          steps={["Quiz", "Account", "Your report"]}
+          steps={["Self-scout", "Account", "Your report"]}
           current={match ? 3 : 2}
           eyebrow="Account ready"
           heading={match ? "Meet your pro twin." : "Analyzing your game…"}

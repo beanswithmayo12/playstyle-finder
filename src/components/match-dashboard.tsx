@@ -9,6 +9,8 @@ import { HeadToHead, Scoreboard } from "./report";
 import { KeyMoments } from "./key-moments";
 import { PitchHeatmap } from "./pitch-heatmap";
 import { TabBar, type TabDef } from "./tab-bar";
+import { RerateBanner, ScoutedPanel } from "./scouted-panel";
+import type { ScoutedPanelData } from "@/lib/scout-data";
 
 export interface StudyClip {
   title: string;
@@ -45,9 +47,10 @@ export interface MatchDashboardProps {
   film: { moments: FilmMoment[]; videoUrl: string | null; line: string } | null;
   practiceFocus: { metricLabel: string | null; title: string; detail: string }[];
   recruiting: { slug: string; published: boolean } | null;
+  scouted: ScoutedPanelData;
 }
 
-const TAB_IDS = ["overview", "scouting", "pitch", "training", "build"] as const;
+const TAB_IDS = ["overview", "scouting", "others", "pitch", "training", "build"] as const;
 type TabId = (typeof TAB_IDS)[number];
 
 export function MatchDashboard(props: MatchDashboardProps) {
@@ -108,6 +111,11 @@ export function MatchDashboard(props: MatchDashboardProps) {
   const tabs: TabDef[] = [
     { id: "overview", label: "Overview" },
     { id: "scouting", label: "Scout report" },
+    {
+      id: "others",
+      label: "What others see",
+      hint: props.scouted.total > 0 ? String(props.scouted.total) : "new",
+    },
     { id: "pitch", label: "Where you play" },
     { id: "training", label: "Training", hint: topGap ? `−${Math.round(topGap.delta)}` : undefined },
     { id: "build", label: "Build & profile" },
@@ -123,7 +131,7 @@ export function MatchDashboard(props: MatchDashboardProps) {
         </div>
         <div className="flex flex-wrap items-center gap-3">
           <span className="font-mono text-sm text-soft">
-            {props.filmVerified ? "film-verified" : "self-reported"} · {props.reportDate}
+            {props.filmVerified ? "film-verified" : "self-scout"} · {props.reportDate}
           </span>
           <button onClick={share} className="btn-secondary px-4 py-2 text-sm">
             {copied ? "Link copied ✓" : "Share my match"}
@@ -145,6 +153,8 @@ export function MatchDashboard(props: MatchDashboardProps) {
           Your film is being analyzed. This report updates automatically when it finishes.
         </p>
       )}
+
+      {props.scouted.reminders.due && <RerateBanner link={props.scouted.link} />}
 
       {/* Sections as tabs, so the report reads without one long scroll. */}
       <div ref={tabsAnchor} />
@@ -247,6 +257,10 @@ export function MatchDashboard(props: MatchDashboardProps) {
         </div>
       </Panel>
 
+      <Panel id="others" active={tab}>
+        <ScoutedPanel data={props.scouted} />
+      </Panel>
+
       <Panel id="pitch" active={tab}>
         <PitchHeatmap heat={props.heat} pro={props.proHeat} wide />
       </Panel>
@@ -327,7 +341,7 @@ export function MatchDashboard(props: MatchDashboardProps) {
         Game changed?{" "}
         <Link href="/upload" className="text-ink underline hover:text-cobalt">Upload new film</Link>
         {" "}or{" "}
-        <Link href="/quiz" className="text-ink underline hover:text-cobalt">retake the quiz</Link>
+        <Link href="/quiz" className="text-ink underline hover:text-cobalt">retake your self-scout</Link>
       </p>
     </main>
   );
