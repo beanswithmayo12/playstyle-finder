@@ -23,6 +23,8 @@ export function writeMatchReport(args: {
   /** pro − athlete, per metric */
   deltas: MetricVector;
   runnersUp: string[];
+  /** Who the ratings come from when it isn't the player, e.g. "a coach and 2 teammates". */
+  ratedBy?: string;
 }): string {
   const { athlete, pro, deltas } = args;
 
@@ -35,13 +37,14 @@ export function writeMatchReport(args: {
     .slice(0, 3);
 
   const verdict =
-    `THE VERDICT: ${pro.knownAs} is the pro you play most like. You profile as ${withArticle(pro.archetype)}, ` +
+    `THE VERDICT: ${args.ratedBy ? `According to ${args.ratedBy}, ` : ""}${pro.knownAs} is the pro you play most like. ` +
+    `You profile as ${withArticle(pro.archetype)}, ` +
     `and you both rate highest in ${joinAnd(shared.map((k) => METRIC_LABELS[k]))}.` +
     (args.runnersUp.length ? ` Also close: ${period(joinAnd(args.runnersUp.slice(0, 2)))}` : "");
 
   const why =
     `THE TACTICAL WHY: ${pro.styleSummary}\n\n` +
-    `That's the player your ratings describe: one who ${listTendencies(shared)}.`;
+    `That's the player ${args.ratedBy ? "your scouts' ratings describe" : "your ratings describe"}: one who ${listTendencies(shared)}.`;
 
   const gap = gaps.length
     ? `THE GAP: The biggest distances between your game and ${pro.knownAs}'s are ` +

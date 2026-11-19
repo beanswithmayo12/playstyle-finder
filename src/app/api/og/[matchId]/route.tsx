@@ -4,21 +4,18 @@
  */
 
 import { ImageResponse } from "next/og";
-import { prisma } from "@/lib/db";
-import { displayMatchPercent } from "@/lib/matching";
+import { loadShareMatch } from "@/lib/share";
 
 export async function GET(
-  _req: Request,
+  req: Request,
   { params }: { params: Promise<{ matchId: string }> },
 ) {
   const { matchId } = await params;
-  const match = await prisma.matchResult.findUnique({
-    where: { id: matchId },
-    include: { proPlayer: true },
-  });
+  const scouted = new URL(req.url).searchParams.get("v") === "scouted";
+  const match = await loadShareMatch(matchId, scouted);
   if (!match) return new Response("Not found", { status: 404 });
 
-  const pct = displayMatchPercent(match.similarity);
+  const pct = match.pct;
 
   return new ImageResponse(
     (
@@ -48,7 +45,7 @@ export async function GET(
             color: "#1e4fd8",
           }}
         >
-          Playstyle match
+          {match.ratedBy ? "Rated by coach & teammates" : "Playstyle match"}
         </div>
         <div
           style={{

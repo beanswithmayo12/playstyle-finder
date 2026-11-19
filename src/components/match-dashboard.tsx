@@ -2,21 +2,15 @@
 
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import Link from "next/link";
-import type { MetricKey, MetricVector } from "@/lib/metrics";
+import type { MetricKey } from "@/lib/metrics";
+import type { ReportView } from "@/lib/report-view";
 import type { FilmMoment } from "@/lib/film-stats";
-import type { HeatMap } from "@/lib/heatmap";
 import { HeadToHead, Scoreboard } from "./report";
 import { KeyMoments } from "./key-moments";
 import { PitchHeatmap } from "./pitch-heatmap";
 import { TabBar, type TabDef } from "./tab-bar";
 import { RerateBanner, ScoutedPanel } from "./scouted-panel";
 import type { ScoutedPanelData } from "@/lib/scout-data";
-
-export interface StudyClip {
-  title: string;
-  youtubeQuery: string;
-  focusPoint: string;
-}
 
 export interface MatchDashboardProps {
   reveal: boolean;
@@ -25,30 +19,19 @@ export interface MatchDashboardProps {
   athleteName: string;
   positionLabel: string;
   reportDate: string;
-  athleteOvr: number;
-  proOvr: number;
-  matchPercent: number;
-  pro: {
-    knownAs: string;
-    archetype: string;
-    tagline: string;
-    styleSummary: string;
-    studyClips: StudyClip[];
-  };
-  athleteMetrics: MetricVector;
-  proMetrics: MetricVector;
   headToHeadKeys: MetricKey[];
-  explanation: string;
-  heat: HeatMap;
-  proHeat: { name: string; heat: HeatMap } | null;
-  gaps:{ label: string; delta: number }[];
-  runnersUp: { knownAs: string; matchPercent: number }[];
-  shareUrl: string;
+  /** The report from the player's own quiz or film. */
+  selfView: ReportView;
+  /** The report from coach + teammate ratings, once 2+ people have rated. */
+  scoutedView: ReportView | null;
+  /** "a coach and 2 teammates" */
+  ratedBy: string | null;
   film: { moments: FilmMoment[]; videoUrl: string | null; line: string } | null;
-  practiceFocus: { metricLabel: string | null; title: string; detail: string }[];
   recruiting: { slug: string; published: boolean } | null;
   scouted: ScoutedPanelData;
 }
+
+const VIEW_KEY = "ps-report-view";
 
 const TAB_IDS = ["overview", "scouting", "others", "pitch", "training", "build"] as const;
 type TabId = (typeof TAB_IDS)[number];
@@ -58,6 +41,27 @@ export function MatchDashboard(props: MatchDashboardProps) {
   const [copied, setCopied] = useState(false);
   const [tab, setTab] = useState<TabId>("overview");
   const tabsAnchor = useRef<HTMLDivElement>(null);
+
+  // Scouted / Self-scout switch. Scouted leads once there are 2+ ratings; the
+  // choice is remembered on this device.
+  const [viewKind, setViewKind] = useState<"scouted" | "self">("scouted");
+  useEffect(() => {
+    try {
+      if (localStorage.getItem(VIEW_KEY) === "self") setViewKind("self");
+    } catch {
+      // storage blocked: keep the default
+    }
+  }, []);
+  function chooseView(kind: "scouted" | "self") {
+    setViewKind(kind);
+    try {
+      localStorage.setItem(VIEW_KEY, kind);
+    } catch {
+      // storage blocked: the switch still works for this visit
+    }
+  }
+  const v = props.scoutedView && viewKind === "scouted" ? props.scoutedView : props.selfView;
+  const other = v === props.selfView ? props.scoutedView : props.selfView;
 
   // Open the tab named in the URL (#training), so a section can be linked to.
   useEffect(() => {
@@ -97,17 +101,20 @@ export function MatchDashboard(props: MatchDashboardProps) {
   }, [revealed]);
 
   async function share() {
-    const text = `Same game. Different stage. My playstyle is a ${props.matchPercent}% match with ${props.pro.knownAs}.`;
+    const text =
+      v.kind === "scouted"
+        ? `Same game. Different stage. My coach and teammates rate my game a ${v.matchPercent}% match with ${v.pro.knownAs}.`
+        : `Same game. Different stage. My playstyle is a ${v.matchPercent}% match with ${v.pro.knownAs}.`;
     if (navigator.share) {
-      await navigator.share({ title: "Playstyle Finder", text, url: props.shareUrl }).catch(() => {});
+      await navigator.share({ title: "Playstyle Finder", text, url: v.shareUrl }).catch(() => {});
     } else {
-      await navigator.clipboard.writeText(`${text} ${props.shareUrl}`).catch(() => {});
+      await navigator.clipboard.writeText(`${text} ${v.shareUrl}`).catch(() => {});
       setCopied(true);
       setTimeout(() => setCopied(false), 2000);
     }
   }
 
-  const topGap = props.gaps[0];
+  const topGap = v.gaps[0];
   const tabs: TabDef[] = [
     { id: "overview", label: "Overview" },
     { id: "scouting", label: "Scout report" },
@@ -130,8 +137,30 @@ export function MatchDashboard(props: MatchDashboardProps) {
           <h1 className="display mt-2 text-4xl sm:text-5xl">Player report</h1>
         </div>
         <div className="flex flex-wrap items-center gap-3">
+          {props.scoutedView && (
+            <div role="group" aria-label="Which report to show" className="inline-flex border-[1.5px] border-rule-strong">
+              {(
+                [
+                  ["scouted", "Scouted"],
+                  ["self", props.filmVerified ? "Film" : "Self-scout"],
+                ] as const
+              ).map(([kind, text]) => (
+                <button
+                  key={kind}
+                  type="button"
+                  aria-pressed={v.kind === kind}
+                  onClick={() => chooseView(kind)}
+                  className={`px-3 py-1.5 font-mono text-xs font-semibold tracking-[0.06em] uppercase transition ${
+                    v.kind === kind ? "bg-cobalt text-on-cobalt" : "bg-surface text-soft hover:text-ink"
+                  }`}
+                >
+                  {text}
+                </button>
+              ))}
+            </div>
+          )}
           <span className="font-mono text-sm text-soft">
-            {props.filmVerified ? "film-verified" : "self-scout"} · {props.reportDate}
+            {v.kind === "scouted" ? "scouted" : props.filmVerified ? "film-verified" : "self-scout"} · {props.reportDate}
           </span>
           <button onClick={share} className="btn-secondary px-4 py-2 text-sm">
             {copied ? "Link copied ✓" : "Share my match"}
@@ -141,12 +170,33 @@ export function MatchDashboard(props: MatchDashboardProps) {
 
       <div className="mt-6">
         <Scoreboard
-          athlete={{ name: props.athleteName, sub: props.positionLabel, ovr: props.athleteOvr }}
-          pro={{ name: props.pro.knownAs, sub: props.pro.archetype, ovr: props.proOvr }}
-          matchPercent={props.matchPercent}
+          key={v.kind}
+          athlete={{
+            name: props.athleteName,
+            sub: v.kind === "scouted" ? `${props.positionLabel} · scouted` : props.positionLabel,
+            ovr: v.athleteOvr,
+          }}
+          pro={{ name: v.pro.knownAs, sub: v.pro.archetype, ovr: v.proOvr }}
+          matchPercent={v.matchPercent}
           kickoffDelay={props.reveal ? 900 : 0}
         />
       </div>
+      {other && (
+        <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-2 font-mono text-sm text-soft">
+          {v.kind === "scouted" && props.ratedBy && (
+            <span className="border border-good px-2 py-0.5 text-xs font-semibold tracking-[0.08em] text-good uppercase">
+              ✓ Rated by {props.ratedBy}
+            </span>
+          )}
+          <span>
+            {other.kind === "scouted" ? "Scouted match" : props.filmVerified ? "Film match" : "Self-scout match"}:{" "}
+            <button type="button" onClick={() => chooseView(other.kind)} className="font-semibold text-ink underline-offset-4 hover:text-cobalt hover:underline">
+              {other.pro.knownAs}
+            </button>{" "}
+            {other.matchPercent}%
+          </span>
+        </div>
+      )}
 
       {props.filmProcessing && (
         <p className="mt-3 font-mono text-sm text-soft">
@@ -170,11 +220,11 @@ export function MatchDashboard(props: MatchDashboardProps) {
               <span className="font-mono text-xs text-soft">out of 99</span>
             </div>
             <HeadToHead
-              athlete={props.athleteMetrics}
-              pro={props.proMetrics}
+              athlete={v.athleteMetrics}
+              pro={v.proMetrics}
               keys={props.headToHeadKeys}
               athleteName={props.athleteName}
-              proName={props.pro.knownAs}
+              proName={v.pro.knownAs}
             />
           </section>
 
@@ -217,16 +267,16 @@ export function MatchDashboard(props: MatchDashboardProps) {
           <section className="card p-5">
             <h2 className="label">Scout&apos;s notes</h2>
             <div className="mt-4 flex flex-wrap items-baseline gap-3">
-              <span className="display text-3xl">{props.pro.knownAs}</span>
-              <span className="font-mono text-lg font-semibold text-cobalt">{props.matchPercent}%</span>
+              <span className="display text-3xl">{v.pro.knownAs}</span>
+              <span className="font-mono text-lg font-semibold text-cobalt">{v.matchPercent}%</span>
             </div>
-            {props.runnersUp.length > 0 && (
+            {v.runnersUp.length > 0 && (
               <p className="mt-2 text-soft">
-                Also: {props.runnersUp.map((r) => `${r.knownAs} ${r.matchPercent}%`).join(" · ")}
+                Also: {v.runnersUp.map((r) => `${r.knownAs} ${r.matchPercent}%`).join(" · ")}
               </p>
             )}
             <div className="mt-5 whitespace-pre-line border-l-[3px] border-ink pl-4 leading-relaxed text-ink-2">
-              {props.explanation}
+              {v.explanation}
             </div>
             {topGap && (
               <p className="mt-4 font-mono text-sm text-pen">
@@ -236,10 +286,10 @@ export function MatchDashboard(props: MatchDashboardProps) {
           </section>
 
         <section className="card lift p-5">
-          <h2 className="label">Study {props.pro.knownAs}</h2>
-          <p className="mt-3 text-sm text-soft">{props.pro.styleSummary}</p>
+          <h2 className="label">Study {v.pro.knownAs}</h2>
+          <p className="mt-3 text-sm text-soft">{v.pro.styleSummary}</p>
           <ul className="mt-4 divide-y divide-rule border-y border-rule">
-            {props.pro.studyClips.map((clip) => (
+            {v.pro.studyClips.map((clip) => (
               <li key={clip.title}>
                 <a
                   href={`https://www.youtube.com/results?search_query=${encodeURIComponent(clip.youtubeQuery)}`}
@@ -262,7 +312,7 @@ export function MatchDashboard(props: MatchDashboardProps) {
       </Panel>
 
       <Panel id="pitch" active={tab}>
-        <PitchHeatmap heat={props.heat} pro={props.proHeat} wide />
+        <PitchHeatmap key={v.kind} heat={v.heat} pro={v.proHeat} wide />
       </Panel>
 
       <Panel id="training" active={tab}>
@@ -271,7 +321,7 @@ export function MatchDashboard(props: MatchDashboardProps) {
             <h2 className="label">At team practice · this week</h2>
             <p className="mt-2 text-sm text-soft">No extra training. Try these at the practices you already go to.</p>
             <ol className="mt-4 space-y-3">
-              {props.practiceFocus.map((h) => (
+              {v.practiceFocus.map((h) => (
                 <li key={h.title} className="grid grid-cols-[6.5rem_minmax(0,1fr)] items-start gap-3">
                   <span className="truncate border border-rule px-2 py-0.5 text-center font-mono text-[11px] text-soft">
                     {h.metricLabel ?? "Habit"}
@@ -286,9 +336,9 @@ export function MatchDashboard(props: MatchDashboardProps) {
           </section>
           <section className="border-t border-rule p-5 lg:border-t-0 lg:border-l">
             <h2 className="label">On your own · close the gap</h2>
-            <p className="mt-2 text-sm text-soft">Where {props.pro.knownAs} is furthest ahead of you.</p>
+            <p className="mt-2 text-sm text-soft">Where {v.pro.knownAs} is furthest ahead of you.</p>
             <div className="mt-4 space-y-3">
-              {props.gaps.map((g) => (
+              {v.gaps.map((g) => (
                 <div key={g.label} className="grid grid-cols-[7rem_minmax(0,1fr)_3rem] items-center gap-3">
                   <span className="text-sm">{g.label}</span>
                   <span className="relative h-2.5 bg-track">

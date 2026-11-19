@@ -1,7 +1,8 @@
 import Link from "next/link";
 import { auth } from "@clerk/nextjs/server";
 import { prisma } from "@/lib/db";
-import { METRIC_KEYS, type MetricKey, type MetricVector } from "@/lib/metrics";
+import { METRIC_KEYS, type MetricKey, type MetricVector, type PositionGroup } from "@/lib/metrics";
+import { loadScoutedMatch } from "@/lib/scout-data";
 import { METRIC_LABELS } from "@/components/metric-labels";
 import { BuyButton } from "@/components/buy-button";
 import { SiteHeader } from "@/components/site-header";
@@ -31,6 +32,7 @@ export default async function PlansPage() {
       where: { clerkId },
       include: {
         planAccess: { select: { planId: true } },
+        profile: { select: { positionGroup: true } },
         assessments: {
           where: { status: "COMPLETE" },
           orderBy: { createdAt: "desc" },
@@ -40,10 +42,24 @@ export default async function PlansPage() {
       },
     });
     user?.planAccess.forEach((a) => owned.add(a.planId));
-    const match = user?.assessments[0]?.match;
+    const assessment = user?.assessments[0];
+    const match = assessment?.match;
     if (match) {
       matchedProId = match.proPlayerId;
       deltas = match.metricDeltas as MetricVector;
+    }
+    // Once 2+ coaches/teammates have rated, recommend their match first (docs/11).
+    if (user?.profile && assessment?.metrics) {
+      const scouted = await loadScoutedMatch({
+        userId: user.id,
+        self: assessment.metrics as MetricVector,
+        position: user.profile.positionGroup as PositionGroup,
+      });
+      const best = scouted?.ranked[0];
+      if (best) {
+        matchedProId = best.pro.id;
+        deltas = best.deltas;
+      }
     }
   }
 

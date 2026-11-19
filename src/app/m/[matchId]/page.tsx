@@ -1,48 +1,42 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { prisma } from "@/lib/db";
-import { displayMatchPercent } from "@/lib/matching";
+import { loadShareMatch } from "@/lib/share";
 import { SiteHeader } from "@/components/site-header";
 
 // Public share page — the viral loop's landing pad (docs/05). Shows the
 // match (never the athlete's identity or metrics) and funnels to the quiz.
+// ?v=scouted shares the match from coach + teammate ratings instead.
 
-async function getMatch(matchId: string) {
-  return prisma.matchResult.findUnique({
-    where: { id: matchId },
-    include: { proPlayer: true },
-  });
-}
-
-export async function generateMetadata({
-  params,
-}: {
+type Props = {
   params: Promise<{ matchId: string }>;
-}): Promise<Metadata> {
+  searchParams: Promise<{ v?: string }>;
+};
+
+export async function generateMetadata({ params, searchParams }: Props): Promise<Metadata> {
   const { matchId } = await params;
-  const match = await getMatch(matchId);
+  const scouted = (await searchParams).v === "scouted";
+  const match = await loadShareMatch(matchId, scouted);
   if (!match) return {};
-  const pct = displayMatchPercent(match.similarity);
-  const title = `A ${pct}% playstyle match with ${match.proPlayer.knownAs}`;
+  const title = match.ratedBy
+    ? `Rated a ${match.pct}% match with ${match.proPlayer.knownAs} by their coach and teammates`
+    : `A ${match.pct}% playstyle match with ${match.proPlayer.knownAs}`;
+  const image = `/api/og/${matchId}${match.ratedBy ? "?v=scouted" : ""}`;
   return {
     title,
     description: `${match.proPlayer.archetype}. Find out which pro YOUR game matches — free 3-minute analysis.`,
-    openGraph: { title, images: [`/api/og/${matchId}`] },
-    twitter: { card: "summary_large_image", title, images: [`/api/og/${matchId}`] },
+    openGraph: { title, images: [image] },
+    twitter: { card: "summary_large_image", title, images: [image] },
   };
 }
 
-export default async function SharePage({
-  params,
-}: {
-  params: Promise<{ matchId: string }>;
-}) {
+export default async function SharePage({ params, searchParams }: Props) {
   const { matchId } = await params;
-  const match = await getMatch(matchId);
+  const scouted = (await searchParams).v === "scouted";
+  const match = await loadShareMatch(matchId, scouted);
   if (!match) notFound();
 
-  const pct = displayMatchPercent(match.similarity);
+  const pct = match.pct;
 
   return (
     <>
@@ -52,7 +46,9 @@ export default async function SharePage({
           Playstyle Finder
         </p>
         <p className="text-sm uppercase tracking-widest text-soft">
-          This player&apos;s style is a {pct}% match with
+          {match.ratedBy
+            ? `Their coach and teammates rate this player a ${pct}% match with`
+            : `This player's style is a ${pct}% match with`}
         </p>
         <h1 className="mt-3 text-5xl display tracking-tight text-cobalt sm:text-6xl">
           {match.proPlayer.knownAs}
@@ -61,6 +57,11 @@ export default async function SharePage({
         <p className="mt-1 text-sm italic text-soft">
           &ldquo;{match.proPlayer.tagline}&rdquo;
         </p>
+        {match.ratedBy && (
+          <p className="mt-4 border border-good px-3 py-1 font-mono text-xs font-semibold tracking-[0.08em] text-good uppercase">
+            ✓ Rated by {match.ratedBy}
+          </p>
+        )}
         <div className="mt-10 flex flex-col items-center gap-3">
           <p className="text-soft">Which pro does YOUR game match?</p>
           <Link

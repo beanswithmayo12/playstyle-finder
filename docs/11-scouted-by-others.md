@@ -72,12 +72,37 @@ All of these live as constants at the top of `src/lib/scouting.ts`
 - When the 4 weeks are up, a banner above the tabs: copy the link again,
   "Later" (4 more weeks), or turn reminders off.
 
+**The scoreboard and the whole report**, once there are 2+ ratings:
+
+- The dashboard opens on the **scouted** report: the big scoreboard shows
+  you vs. your scouted match, with a "✓ Rated by a coach and 2 teammates"
+  badge and your self-scout match named underneath (click it to switch).
+- A **Scouted / Self-scout** switch next to the date flips the whole report.
+  The choice is remembered on that device.
+- Everything about "your pro" follows the switch: head to head, the written
+  scout report ("According to a coach and 2 teammates, …"), the heat map,
+  the training gaps and habits, and "Share my match". "What others see"
+  stays the same in both views.
+- A scouted share link (`/m/<id>?v=scouted`) says "Their coach and teammates
+  rate this player a 87% match with …". It's worked out live, so it stays
+  current as ratings change, and falls back to the self-scout match if there
+  are fewer than 2 ratings again.
+- The 8-week programs page recommends the scouted pro's program first.
+
+**The OVR uses your scouts' shape at your own level.** Scouts spend a
+budget, so their raw numbers average about 55 a bar against a self-scout's
+70 or so. Turned straight into an OVR, every player would drop 15+ points
+for no reason. So the report keeps which bars your scouts rated high and low,
+and takes the overall level from your self-scout (`scoutedAtPlayerLevel`).
+It's the same fix as the "What others see" chart, the other way round, and
+the match % doesn't depend on it because matching compares shape.
+
 **Recruiting profile** (`/p/<slug>`), once there are 2+ ratings:
 
 - A "✓ Rated by coach + 2 teammates" badge.
 - "Scouted as <pro>" leads, with "Self-scout: <pro>" underneath.
-- Attribute bars show the scouted ratings, with a tick for the self-scout
-  (or film) number.
+- Attribute bars show the scouted ratings (at the player's level, as
+  above), with a tick for the self-scout (or film) number.
 - The coach's quote, if the player opted in.
 
 ## Where the code is
@@ -88,7 +113,9 @@ All of these live as constants at the top of `src/lib/scouting.ts`
 | `src/lib/scouting.ts` | The rules: budget, validation, picking the two bars, blend, gaps, comment filter. Pure functions, used by both the server and the rater page |
 | `src/lib/scouting.test.ts` | 21 tests covering every rule above |
 | `src/data/scouting.ts` | Bar descriptions and the hidden-strength / blind-spot tips |
-| `src/lib/scout-data.ts` | Database side: create the link, load ratings, build the tab and profile data |
+| `src/lib/scout-data.ts` | Database side: create the link, load ratings, `loadScoutedMatch` (the one place the scouted match is worked out, used by every page), build the tab |
+| `src/lib/report-view.ts` | One version of the dashboard report; the dashboard builds a self-scout and a scouted one |
+| `src/lib/share.ts` | What a share link shows, self-scout or scouted |
 | `src/app/rate/[token]/page.tsx` + `src/components/rate-flow.tsx` | The rater page |
 | `src/app/api/rate/[token]/route.ts` | Saves a rating (public) |
 | `src/app/api/scout/route.ts` | Player settings: coach comments on/off, reminders, report a rating |
@@ -135,8 +162,7 @@ sees it (a fraction of a cent per comment), and re-rate reminders by email
 
 ## Follow-ups
 
-- **The main scoreboard still shows the self-scout match.** The scouted
-  match leads in the new tab and on the recruiting profile; swapping the
-  headline scoreboard touches every tab, so it's a separate change.
 - "Best-fit positions" on the profile still come from the self-scout.
 - Parents as raters (decided: not at first).
+- Only 3 pros have an 8-week program so far, so the programs page can only
+  feature one when your match (scouted or self-scout) is one of them.

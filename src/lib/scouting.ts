@@ -230,8 +230,19 @@ export function onSameScale(self: MetricVector, others: MetricVector): MetricVec
   const mean = (v: MetricVector) => METRIC_KEYS.reduce((s, k) => s + v[k], 0) / METRIC_KEYS.length;
   const shift = mean(others) - mean(self);
   return Object.fromEntries(
-    METRIC_KEYS.map((k) => [k, Math.round(Math.min(100, Math.max(0, self[k] + shift)))]),
+    METRIC_KEYS.map((k) => [k, Math.round(Math.min(99, Math.max(0, self[k] + shift)))]),
   ) as MetricVector;
+}
+
+/**
+ * The scouted ratings the report shows: the SHAPE comes from the scouts (which
+ * bars are high, which are low), the LEVEL from the player's own self-scout.
+ * The budget keeps scouts around 55 a bar, so raw scouted numbers would drop a
+ * player's OVR by 15+ points for no reason. This is onSameScale the other way
+ * round, so the report, the chart and the profile always agree.
+ */
+export function scoutedAtPlayerLevel(scouted: MetricVector, self: MetricVector): MetricVector {
+  return onSameScale(scouted, self);
 }
 
 /**

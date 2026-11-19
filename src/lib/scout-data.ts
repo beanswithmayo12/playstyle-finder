@@ -5,7 +5,7 @@
 
 import { prisma } from "@/lib/db";
 import type { MetricKey, MetricVector, PositionGroup } from "@/lib/metrics";
-import { displayMatchPercent, rankMatches } from "@/lib/matching";
+import { displayMatchPercent, rankMatches, type MatchScore, type ProCandidate } from "@/lib/matching";
 import { loadProCandidates } from "@/lib/pros";
 import {
   blendRatings,
@@ -13,6 +13,7 @@ import {
   newScoutToken,
   onSameScale,
   scoutGaps,
+  scoutedAtPlayerLevel,
   topTwo,
   type ScoutRole,
 } from "@/lib/scouting";
@@ -66,19 +67,50 @@ export async function loadVisibleRatings(linkId: string): Promise<VisibleRating[
   }));
 }
 
-/** What the recruiting profile shows: the blend, who rated, and an approved coach quote. */
-export async function loadScoutedForProfile(userId: string) {
-  const link = await prisma.scoutLink.findUnique({ where: { userId } });
+export interface ScoutedMatch {
+  /** Everyone's ratings blended, as the scouts gave them (about 55 a bar). */
+  blended: MetricVector;
+  /** The scouts' shape at the player's own level: what the report shows. */
+  metrics: MetricVector;
+  counts: { coaches: number; teammates: number };
+  /** Best matches for the scouted ratings, best first (empty only if no pros). */
+  ranked: MatchScore[];
+  ratings: VisibleRating[];
+  showCoachComments: boolean;
+}
+
+/**
+ * The player's scouted match, or null until MIN_RATINGS people have rated.
+ * Every page that shows a scouted match (dashboard, recruiting profile,
+ * share page, programs) goes through here, so they always agree.
+ */
+export async function loadScoutedMatch(args: {
+  userId: string;
+  self: MetricVector;
+  position: PositionGroup;
+  candidates?: ProCandidate[];
+}): Promise<ScoutedMatch | null> {
+  const link = await prisma.scoutLink.findUnique({ where: { userId: args.userId } });
   if (!link) return null;
   const ratings = await loadVisibleRatings(link.id);
   const blended = blendRatings(ratings);
   if (!blended) return null;
-  const coach = link.showCoachComments ? ratings.find((r) => r.role === "COACH") : undefined;
+  const metrics = scoutedAtPlayerLevel(blended, args.self);
   return {
-    metrics: blended,
+    blended,
+    metrics,
     counts: countRaters(ratings),
-    coachQuote: coach ? { key: coach.strengthKey, text: coach.strengthNote } : null,
+    ranked: rankMatches(metrics, args.position, args.candidates ?? (await loadProCandidates())),
+    ratings,
+    showCoachComments: link.showCoachComments,
   };
+}
+
+/** The approved coach quote for the recruiting profile, if the player opted in. */
+export function coachQuote(scouted: ScoutedMatch): { key: string; text: string } | null {
+  if (!scouted.showCoachComments) return null;
+  const coach = scouted.ratings.find((r) => r.role === "COACH");
+  return coach ? { key: coach.strengthKey, text: coach.strengthNote } : null;
 }
 
 // ─────────────────────── The "What others see" tab ───────────────────────
@@ -120,11 +152,13 @@ export async function buildScoutedPanel(args: {
   selfIsFilm: boolean;
   position: PositionGroup;
   selfMatch: { knownAs: string; matchPercent: number };
+  /** From loadScoutedMatch, so the tab and the scoreboard name the same pro. */
+  scouted: ScoutedMatch | null;
 }): Promise<ScoutedPanelData> {
   const link = await ensureScoutLink(args.userId);
-  const ratings = await loadVisibleRatings(link.id);
+  const ratings = args.scouted?.ratings ?? (await loadVisibleRatings(link.id));
   const counts = countRaters(ratings);
-  const others = blendRatings(ratings);
+  const others = args.scouted?.blended ?? null;
   // Once there are ratings, show the self-scout on the scouts' scale so the
   // chart and the gap numbers agree (see onSameScale).
   const self = others ? onSameScale(args.self, others) : args.self;
@@ -158,7 +192,7 @@ export async function buildScoutedPanel(args: {
     const worst = gaps.blindSpots[0]?.key;
     if (worst) practice = { metricLabel: l(worst), ...PRACTICE_HABITS[worst][0] };
 
-    const [best] = rankMatches(others, args.position, await loadProCandidates());
+    const best = args.scouted?.ranked[0];
     if (best) {
       const pro = await prisma.proPlayer.findUnique({ where: { id: best.pro.id }, select: { archetype: true } });
       scoutedMatch = {

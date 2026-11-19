@@ -4,9 +4,9 @@ import { notFound } from "next/navigation";
 import { auth } from "@clerk/nextjs/server";
 import { prisma } from "@/lib/db";
 import { METRIC_KEYS, type MetricVector, type PositionGroup } from "@/lib/metrics";
-import { bestPositions, displayMatchPercent, rankMatches } from "@/lib/matching";
-import { loadScoutedForProfile } from "@/lib/scout-data";
-import { describeRaters, onSameScale } from "@/lib/scouting";
+import { bestPositions, displayMatchPercent } from "@/lib/matching";
+import { coachQuote, loadScoutedMatch } from "@/lib/scout-data";
+import { describeRaters } from "@/lib/scouting";
 import { loadProCandidates } from "@/lib/pros";
 import { loadFilmBreakdown } from "@/lib/film";
 import { statLine } from "@/lib/film-stats";
@@ -70,9 +70,18 @@ export default async function PlayerProfilePage({
     metrics && athlete ? bestPositions(metrics, athlete.positionGroup as PositionGroup, candidates) : [];
 
   // Coach + teammate ratings lead when there are enough of them (docs/11).
-  const scouted = await loadScoutedForProfile(profile.userId);
-  const scoutedMatch =
-    scouted && athlete ? rankMatches(scouted.metrics, athlete.positionGroup as PositionGroup, candidates)[0] : undefined;
+  // Same helper as the dashboard, so both name the same scouted pro.
+  const scouted =
+    metrics && athlete
+      ? await loadScoutedMatch({
+          userId: profile.userId,
+          self: metrics,
+          position: athlete.positionGroup as PositionGroup,
+          candidates,
+        })
+      : null;
+  const scoutedMatch = scouted?.ranked[0];
+  const quote = scouted ? coachQuote(scouted) : null;
   const ratedBy = scouted
     ? [
         scouted.counts.coaches ? (scouted.counts.coaches === 1 ? "coach" : `${scouted.counts.coaches} coaches`) : null,
@@ -83,9 +92,10 @@ export default async function PlayerProfilePage({
         .filter(Boolean)
         .join(" + ")
     : null;
+  // Scouted bars are the scouts' shape at the player's own level
+  // (scoutedAtPlayerLevel), so the self-scout tick sits on the same scale.
   const shownMetrics = scouted?.metrics ?? metrics;
-  // The tick shows the self-scout on the scouts' points budget, so the two compare fairly.
-  const tickMetrics = scouted && metrics ? onSameScale(metrics, scouted.metrics) : null;
+  const tickMetrics = scouted ? metrics : null;
   const film = profile.featuredAssessmentId
     ? await loadFilmBreakdown(profile.userId, profile.featuredAssessmentId)
     : null;
@@ -182,12 +192,12 @@ export default async function PlayerProfilePage({
             </section>
           )}
 
-          {scouted?.coachQuote && (
+          {quote && (
             <section className="mt-8 border-l-[3px] border-cobalt pl-4">
-              <p className="text-lg leading-snug">&ldquo;{scouted.coachQuote.text}&rdquo;</p>
+              <p className="text-lg leading-snug">&ldquo;{quote.text}&rdquo;</p>
               <p className="mt-2 text-sm text-soft">
                 Their coach, on {athlete?.displayName.split(/\s+/)[0] ?? "the player"}&apos;s strongest rating:{" "}
-                {METRIC_LABELS[scouted.coachQuote.key as keyof typeof METRIC_LABELS] ?? scouted.coachQuote.key}
+                {METRIC_LABELS[quote.key as keyof typeof METRIC_LABELS] ?? quote.key}
               </p>
             </section>
           )}
@@ -217,7 +227,7 @@ export default async function PlayerProfilePage({
                         <i
                           className="absolute -top-0.5 h-3 w-0.5 bg-ink"
                           style={{ left: `${tickMetrics[k]}%` }}
-                          title={`${filmVerified ? "Film" : "Self-scout"} (same budget): ${tickMetrics[k]}`}
+                          title={`${filmVerified ? "Film" : "Self-scout"}: ${Math.round(tickMetrics[k])}`}
                         />
                       )}
                     </div>

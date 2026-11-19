@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vitest";
 import { METRIC_KEYS, type MetricVector } from "./metrics";
 import { SCOUT_BARS, SCOUT_TIPS } from "@/data/scouting";
+import { buildOverall } from "./build";
+import { writeMatchReport } from "./match-report";
 import {
   SCOUT_BUDGET,
   SCOUT_MAX,
@@ -12,6 +14,8 @@ import {
   newScoutToken,
   onSameScale,
   pickStrengthAndWeakness,
+  scoutedAtPlayerLevel,
+  topTwo,
   pointsLeft,
   scoutGaps,
   scoutZone,
@@ -200,6 +204,31 @@ describe("same scale", () => {
     const { hiddenStrengths, blindSpots } = scoutGaps(self, others);
     expect(hiddenStrengths[0].key).toBe("passingRange");
     expect(blindSpots[0].key).toBe("finishingInstinct");
+  });
+});
+
+describe("scouted ratings at the player's level", () => {
+  it("keeps the scouts' shape but the self-scout's level, so the OVR doesn't drop", () => {
+    const self = vec(70, { explosiveness: 95, passingRange: 45 }); // self-scouts run high
+    const scouts = vec(55, { passingRange: 80, explosiveness: 45 }); // budget: ~55 a bar
+    const shown = scoutedAtPlayerLevel(scouts, self);
+    const mean = (v: MetricVector) => METRIC_KEYS.reduce((t, k) => t + v[k], 0) / METRIC_KEYS.length;
+    expect(Math.abs(mean(shown) - mean(self))).toBeLessThan(1);
+    expect(buildOverall(shown, "W")).toBeGreaterThan(buildOverall(scouts, "W") + 10);
+    // the scouts' strongest bar is still the strongest
+    expect(topTwo(shown)[0]).toBe("passingRange");
+  });
+
+  it("never goes past 99", () => {
+    const shown = scoutedAtPlayerLevel(vec(50, { scanning: 95 }), vec(90));
+    expect(Math.max(...METRIC_KEYS.map((k) => shown[k]))).toBeLessThanOrEqual(99);
+  });
+
+  it("says who rated in the written report", () => {
+    const pro = { knownAs: "Bukayo Saka", archetype: "Two-way creative winger", styleSummary: "Saka does it all.", metrics: vec(80) };
+    const report = writeMatchReport({ athlete: vec(70), pro, deltas: vec(10), runnersUp: [], ratedBy: "a coach and 2 teammates" });
+    expect(report).toContain("THE VERDICT: According to a coach and 2 teammates, Bukayo Saka is the pro you play most like.");
+    expect(report).toContain("your scouts' ratings describe");
   });
 });
 
