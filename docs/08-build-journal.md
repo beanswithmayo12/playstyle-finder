@@ -5,7 +5,7 @@ each step, why, and the commit that made it happen. I built it with Claude
 Code as a pair programmer. The calls about what to build, what to cut and
 how it should feel were mine, and this log is a record of them.
 
-**July 28 – November 19, 2026 · 39 commits on `claude/soccer-playstyle-matching-saas-mplk26`**
+**July 28 – November 19, 2026 · 41 commits on `claude/soccer-playstyle-matching-saas-mplk26`**
 
 ## At a glance
 
@@ -26,6 +26,7 @@ how it should feel were mine, and this log is a record of them.
 | Oct 23 | Getting the real AI ready | [54675d0] |
 | Nov 19 | A real quiz for $0 | [47f7dce] [2f49549] |
 | Nov 19 | Scouted by others: coaches and teammates rate you | [8291df6] [5a47a84] |
+| Nov 19 | Fake ratings to preview it, and a fairer comparison | [cd690ff] |
 
 ---
 
@@ -286,6 +287,27 @@ limits (raters have no account, so the role is self-declared and someone
 determined could rate twice) are in `docs/11-scouted-by-others.md`.
 ([8291df6], [5a47a84])
 
+## 18. Seeing it with fake ratings · Nov 19
+
+Once the scouting feature was running on my laptop, I wanted to see what
+the tab looks like when someone has actually rated me, without having to go
+ask my coach and teammates first. So I asked for some fake info.
+
+That's now one command: `npm run scout:demo` adds a fake coach and two fake
+teammates to my own account, with ratings built from my self-scout and
+believable one-sentence comments. `--due` also shows the 4-week re-rate
+banner, and `--clear` removes them again. Fake ratings are marked, so
+clearing them can never delete a real one.
+
+Making the fake ratings exposed a real problem. Scouts have a points budget,
+so their ratings average about 55 a bar, but my self-scout averages around
+70. Comparing the raw numbers made almost every bar look like a "blind
+spot," for every player, which would have made the whole tab feel like an
+attack. Now the self-scout is put on the same budget before comparing, so
+the tab shows where my scouts and I disagree about my *strengths*, not that
+their numbers run lower. The tab says this in one line under the chart.
+([cd690ff])
+
 ---
 
 ## Patterns in how I worked
@@ -346,3 +368,4 @@ The full plan is in [09-going-live-roadmap.md](09-going-live-roadmap.md). In sho
 [2f49549]: https://github.com/beanswithmayo12/playstyle-finder/commit/2f49549
 [8291df6]: https://github.com/beanswithmayo12/playstyle-finder/commit/8291df6
 [5a47a84]: https://github.com/beanswithmayo12/playstyle-finder/commit/5a47a84
+[cd690ff]: https://github.com/beanswithmayo12/playstyle-finder/commit/cd690ff
