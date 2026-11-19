@@ -5,7 +5,7 @@ each step, why, and the commit that made it happen. I built it with Claude
 Code as a pair programmer. The calls about what to build, what to cut and
 how it should feel were mine, and this log is a record of them.
 
-**July 28 – November 19, 2026 · 41 commits on `claude/soccer-playstyle-matching-saas-mplk26`**
+**July 28 – November 19, 2026 · 43 commits on `claude/soccer-playstyle-matching-saas-mplk26`**
 
 ## At a glance
 
@@ -27,6 +27,7 @@ how it should feel were mine, and this log is a record of them.
 | Nov 19 | A real quiz for $0 | [47f7dce] [2f49549] |
 | Nov 19 | Scouted by others: coaches and teammates rate you | [8291df6] [5a47a84] |
 | Nov 19 | Fake ratings to preview it, and a fairer comparison | [cd690ff] |
+| Nov 19 | The scouted match takes the headline | [12211b0] |
 
 ---
 
@@ -308,6 +309,33 @@ the tab shows where my scouts and I disagree about my *strengths*, not that
 their numbers run lower. The tab says this in one line under the chart.
 ([cd690ff])
 
+## 19. The scouted match takes the headline · Nov 19
+
+With fake ratings in, I could see the whole feature working, and the next
+step was obvious to me: the big scoreboard at the top of the dashboard
+should show the scouted match, not just the quiz one. Before building it, I
+asked what the feature would actually do and to see it first.
+
+The preview showed the catch: if only the scoreboard changed, it would name
+one pro while every tab below talked about another. So the whole report
+switches together. It also raised one problem: scouts' ratings average
+about 55 a bar because of the budget, so a raw scouted OVR would drop every
+player 15+ points for no reason. I went with all six recommended answers:
+
+1. **Scouted opens first** once there are 2+ ratings. Under 2, nothing changes.
+2. **A switch back** to the self-scout, remembered on the device.
+3. **The whole report follows the switch**: head to head, scout report, heat
+   map, training and sharing.
+4. **The OVR uses my scouts' shape at my own level**, the same fix as the
+   "What others see" chart, so the two always agree.
+5. **"Share my match" shares the view I'm on.** A scouted share says it was
+   rated by my coach and teammates.
+6. **The programs page recommends my scouted pro's plan first.**
+
+Every page that shows a scouted match (dashboard, recruiting profile, share
+link, programs) now works it out in one place, so they can never disagree.
+([12211b0])
+
 ---
 
 ## Patterns in how I worked
@@ -325,7 +353,6 @@ The full plan is in [09-going-live-roadmap.md](09-going-live-roadmap.md). In sho
 
 - A phone layout (next up: first users will come from TikTok and Instagram links)
 - A free public beta, so my first 5 players can use the real quiz and send their scouting links
-- Make the scouted match the headline on the main scoreboard once a player has 2+ ratings
 - An AI check on scouting comments and re-rate reminder emails, once there's money
 - Turn on the real AI for film, once there's money for it
 - Build a labeled test set of real reels and measure film accuracy
@@ -369,3 +396,4 @@ The full plan is in [09-going-live-roadmap.md](09-going-live-roadmap.md). In sho
 [8291df6]: https://github.com/beanswithmayo12/playstyle-finder/commit/8291df6
 [5a47a84]: https://github.com/beanswithmayo12/playstyle-finder/commit/5a47a84
 [cd690ff]: https://github.com/beanswithmayo12/playstyle-finder/commit/cd690ff
+[12211b0]: https://github.com/beanswithmayo12/playstyle-finder/commit/12211b0
