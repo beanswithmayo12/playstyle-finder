@@ -19,6 +19,11 @@ each ends with something you can test yourself.
 | Program prices / checkout | Stripe test mode, `placeholder_` prices | Stripe live mode | 4 |
 | Highlight reel storage | Saved on your laptop | Cloud storage (Cloudflare R2) | 2 |
 
+**New and real:** coaches and teammates can now rate a player on the same 12
+bars, so the report isn't only self-reported ([docs/11](11-scouted-by-others.md)).
+Free to run. Two pieces wait for money: an AI check on comments (Phase 1) and
+re-rate reminder emails (Phase 4, Resend).
+
 Things that are fake **on purpose** stay that way: the blurred sample report on
 the sign-up screen and the homepage sample report are labeled as samples.
 
@@ -48,6 +53,9 @@ the sign-up screen and the homepage sample report are labeled as samples.
 5. ✅ **Log what each call costs.** Done: every AI call prints a line like
    `[ai] quiz scoring · claude-sonnet-5 · 2140 in / 610 out · ≈$0.0104` in
    the `npm run dev` terminal. Add those up per quiz and per reel.
+6. **Later: AI check on scouting comments.** Coach and teammate comments go
+   through a free word filter today ([docs/11](11-scouted-by-others.md)).
+   Once there's budget, add a cheap AI check before a player sees a comment.
 
 **Which AI model?** This is your call. The options at today's prices (per
 million tokens, input / output):
@@ -151,7 +159,8 @@ programs.
    - Clerk production instance (sign-in on your domain)
    - Stripe live mode: run `scripts/sync-stripe-prices.ts` to replace the
      `placeholder_` prices, and point the webhook at the live site
-   - PostHog (analytics) and Resend (email)
+   - PostHog (analytics) and Resend (email). Resend also lets the 4-week
+     re-rate reminder go out by email, not only as a dashboard banner
 2. **Phone layout.** You put this off during the redesign, but it can't wait
    past launch: the plan is to find players through TikTok, Instagram and
    YouTube Shorts, so most visitors will arrive on a phone.
