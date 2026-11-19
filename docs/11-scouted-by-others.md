@@ -46,8 +46,10 @@ The rater never sees the player's own ratings, so they can't anchor on them.
 | Coach comments | shown on the recruiting profile **only if the player ticks the box**, and only the comment on the strongest rating | A college coach reading a quote from a club coach is worth a lot; a weakness note isn't for that page. |
 | Re-rate | every **4 weeks**, a reminder the player can turn off | Shows whether the gap is closing. |
 | Gap threshold | **5** points | Smaller differences are noise, not a hidden strength or a blind spot. |
+| Same scale | self-scout shifted to the scouts' average before comparing | Scouts spend a budget (about 55 a bar), but a self-scout has none and often averages 70+. Compared raw, almost every bar would look like a blind spot. Shifted, the comparison is about what each side thinks your *strengths* are. |
 
-All of these live as constants at the top of `src/lib/scouting.ts`.
+All of these live as constants at the top of `src/lib/scouting.ts`
+(the same-scale shift is `onSameScale`).
 
 ## What the player sees
 
@@ -93,6 +95,21 @@ All of these live as constants at the top of `src/lib/scouting.ts`.
 | `src/components/scouted-panel.tsx` | The dashboard tab and the re-rate banner |
 
 After pulling this change, run `npm run db:sync` to add the two new tables.
+
+## Try it with fake ratings
+
+To see the tab without asking real people, add fake ratings to your own
+account (dev only; they're built from your self-scout and follow the same
+budget rules):
+
+```
+npm run scout:demo            # 1 coach + 2 teammates
+npm run scout:demo -- --due   # same, and show the re-rate banner now
+npm run scout:demo -- --clear # remove the fake ratings
+```
+
+Fake ratings are marked in the database, so `--clear` never removes real
+ones. If there are several players, add `-- --email you@example.com`.
 
 ## Safety, honestly
 

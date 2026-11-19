@@ -11,6 +11,7 @@ import {
   blendRatings,
   countRaters,
   newScoutToken,
+  onSameScale,
   scoutGaps,
   topTwo,
   type ScoutRole,
@@ -95,6 +96,8 @@ export interface ScoutedPanelData {
   total: number;
   unlocked: boolean;
   selfLabel: string;
+  /** True when the self-scout row is shifted onto the scouts' points budget. */
+  selfScaled: boolean;
   rows: { key: MetricKey; label: string; self: number; others: number | null }[];
   insight: string | null;
   hiddenStrengths: { label: string; gap: number; tip: string }[];
@@ -122,11 +125,14 @@ export async function buildScoutedPanel(args: {
   const ratings = await loadVisibleRatings(link.id);
   const counts = countRaters(ratings);
   const others = blendRatings(ratings);
+  // Once there are ratings, show the self-scout on the scouts' scale so the
+  // chart and the gap numbers agree (see onSameScale).
+  const self = others ? onSameScale(args.self, others) : args.self;
 
   const rows = SCOUT_BARS.map(({ key }) => ({
     key,
     label: METRIC_LABELS[key],
-    self: Math.round(args.self[key]),
+    self: Math.round(self[key]),
     others: others ? others[key] : null,
   }));
 
@@ -179,6 +185,7 @@ export async function buildScoutedPanel(args: {
     counts,
     total: ratings.length,
     unlocked: !!others,
+    selfScaled: !!others,
     selfLabel: args.selfIsFilm ? "Your film" : "Your self-scout",
     rows,
     insight,

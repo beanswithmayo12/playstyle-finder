@@ -14,6 +14,7 @@
     "test": "vitest run",
     "tune:matcher": "tsx scripts/tune-matcher.ts",
     "ai:check": "tsx scripts/ai-check.ts",
+    "scout:demo": "tsx scripts/demo-scout-ratings.ts",
     "db:sync": "prisma db push && prisma generate && prisma db seed"
   },
   "dependencies": {

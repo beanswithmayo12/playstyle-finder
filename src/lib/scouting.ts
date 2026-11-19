@@ -219,12 +219,29 @@ export interface ScoutGap {
 }
 
 /**
+ * Put the player's self-scout on the same scale as their scouts' ratings
+ * before comparing them. Scouts spend a fixed budget (about 55 a bar), but a
+ * self-scout has no budget and often averages 70+, so comparing raw numbers
+ * would make almost every bar a "blind spot". Shifting the self-scout so its
+ * average matches the scouts' compares what each side thinks the player's
+ * strengths and weaknesses are, not how high the numbers run overall.
+ */
+export function onSameScale(self: MetricVector, others: MetricVector): MetricVector {
+  const mean = (v: MetricVector) => METRIC_KEYS.reduce((s, k) => s + v[k], 0) / METRIC_KEYS.length;
+  const shift = mean(others) - mean(self);
+  return Object.fromEntries(
+    METRIC_KEYS.map((k) => [k, Math.round(Math.min(100, Math.max(0, self[k] + shift)))]),
+  ) as MetricVector;
+}
+
+/**
  * Hidden strengths: bars where others rate you GAP_THRESHOLD+ higher than you
- * rate yourself. Blind spots: bars where you rate yourself that much higher.
- * Each list is sorted biggest gap first.
+ * rate yourself (on the same scale, see onSameScale). Blind spots: bars where
+ * you rate yourself that much higher. Each list is sorted biggest gap first.
  */
 export function scoutGaps(self: MetricVector, others: MetricVector) {
-  const rows: ScoutGap[] = METRIC_KEYS.map((key) => ({ key, gap: others[key] - Math.round(self[key]) }));
+  const scaled = onSameScale(self, others);
+  const rows: ScoutGap[] = METRIC_KEYS.map((key) => ({ key, gap: others[key] - scaled[key] }));
   return {
     hiddenStrengths: rows.filter((r) => r.gap >= GAP_THRESHOLD).sort((a, b) => b.gap - a.gap),
     blindSpots: rows.filter((r) => r.gap <= -GAP_THRESHOLD).sort((a, b) => a.gap - b.gap),

@@ -6,7 +6,7 @@ import { prisma } from "@/lib/db";
 import { METRIC_KEYS, type MetricVector, type PositionGroup } from "@/lib/metrics";
 import { bestPositions, displayMatchPercent, rankMatches } from "@/lib/matching";
 import { loadScoutedForProfile } from "@/lib/scout-data";
-import { describeRaters } from "@/lib/scouting";
+import { describeRaters, onSameScale } from "@/lib/scouting";
 import { loadProCandidates } from "@/lib/pros";
 import { loadFilmBreakdown } from "@/lib/film";
 import { statLine } from "@/lib/film-stats";
@@ -84,6 +84,8 @@ export default async function PlayerProfilePage({
         .join(" + ")
     : null;
   const shownMetrics = scouted?.metrics ?? metrics;
+  // The tick shows the self-scout on the scouts' points budget, so the two compare fairly.
+  const tickMetrics = scouted && metrics ? onSameScale(metrics, scouted.metrics) : null;
   const film = profile.featuredAssessmentId
     ? await loadFilmBreakdown(profile.userId, profile.featuredAssessmentId)
     : null;
@@ -211,11 +213,11 @@ export default async function PlayerProfilePage({
                     </div>
                     <div className="relative mt-1 h-2 rounded-full bg-track">
                       <div className="h-2 rounded-full bg-cobalt" style={{ width: `${shownMetrics[k]}%` }} />
-                      {scouted && metrics && (
+                      {tickMetrics && (
                         <i
                           className="absolute -top-0.5 h-3 w-0.5 bg-ink"
-                          style={{ left: `${metrics[k]}%` }}
-                          title={`${filmVerified ? "Film" : "Self-scout"}: ${Math.round(metrics[k])}`}
+                          style={{ left: `${tickMetrics[k]}%` }}
+                          title={`${filmVerified ? "Film" : "Self-scout"} (same budget): ${tickMetrics[k]}`}
                         />
                       )}
                     </div>

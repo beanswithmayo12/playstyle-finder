@@ -276,6 +276,12 @@ function GapChart({ data }: { data: ScoutedPanelData }) {
           </span>
         )}
       </div>
+      {data.selfScaled && (
+        <p className="mb-3 text-xs text-soft">
+          Your scouts had a points budget, so your self-scout is scaled to the same budget. That
+          way this compares what each side thinks your strengths are, not how high the numbers run.
+        </p>
+      )}
       <div className="space-y-1.5">
         {data.rows.map((r) => {
           const gap = r.others === null ? null : r.others - r.self;

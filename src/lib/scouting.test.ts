@@ -10,6 +10,7 @@ import {
   countRaters,
   describeRaters,
   newScoutToken,
+  onSameScale,
   pickStrengthAndWeakness,
   pointsLeft,
   scoutGaps,
@@ -179,6 +180,26 @@ describe("hidden strengths and blind spots", () => {
     expect(hiddenStrengths.map((g) => g.key)).toEqual(["passingRange", "dribbleDensity"]);
     expect(hiddenStrengths[0].gap).toBe(25);
     expect(blindSpots).toEqual([{ key: "finishingInstinct", gap: -30 }]); // scanning −3 is noise
+  });
+});
+
+describe("same scale", () => {
+  it("doesn't call everything a blind spot just because a self-scout runs high", () => {
+    // Scouts spend a 660 budget (55 a bar); this self-scout averages 70 with the same shape.
+    const others = vec(55, { finishingInstinct: 75, endurance: 35 });
+    const self = vec(70, { finishingInstinct: 90, endurance: 50 });
+    const { hiddenStrengths, blindSpots } = scoutGaps(self, others);
+    expect(hiddenStrengths).toEqual([]);
+    expect(blindSpots).toEqual([]);
+    expect(onSameScale(self, others)).toEqual(others);
+  });
+
+  it("still finds real differences in what each side thinks is strongest", () => {
+    const others = vec(55, { passingRange: 75, finishingInstinct: 35 });
+    const self = vec(70, { finishingInstinct: 90, passingRange: 50 });
+    const { hiddenStrengths, blindSpots } = scoutGaps(self, others);
+    expect(hiddenStrengths[0].key).toBe("passingRange");
+    expect(blindSpots[0].key).toBe("finishingInstinct");
   });
 });
 
