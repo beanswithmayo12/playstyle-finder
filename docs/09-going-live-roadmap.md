@@ -9,7 +9,7 @@ each ends with something you can test yourself.
 
 | What the player sees | Where it comes from today | What makes it real | Phase |
 |---|---|---|---|
-| Quiz ratings, scout's notes, match explanation | Demo AI mode (`MOCK_AI=1`): keyword rules and template text | A real Anthropic API key | 1 |
+| ~~Quiz ratings, scout's notes, match explanation~~ | ✅ **Real now, and free:** a scoring table plus a report written from the numbers ([docs/10](10-quiz-scoring.md)) | Optional: AI scoring with `QUIZ_AI=1` | done |
 | Film key moments and stats | Demo mode: the same 8 canned events for every reel | Real AI frame analysis | 1–2 |
 | "Where you play" heat map | Estimated from position, foot and ratings | The AI tags where on the pitch each action happens | 2 |
 | Pro ratings (all 36 pros) and the pro OVRs | Hand-typed estimates in `src/data/pros.ts` | Numbers computed from real match stats | 3 |
@@ -25,6 +25,11 @@ the sign-up screen and the homepage sample report are labeled as samples.
 ---
 
 ## Phase 1 — Turn on the real AI (about 1 week)
+
+> **Update:** the quiz no longer needs this phase. It's scored for free by a
+> scoring table ([docs/10](10-quiz-scoring.md)), so a stranger can already
+> take the quiz and get a real report. This phase now matters for **film**,
+> and for trying AI quiz scoring (`QUIZ_AI=1`) against the table.
 
 **Goal:** a stranger takes the quiz and gets a real, sensible scouting report.
 
