@@ -5,7 +5,7 @@ each step, why, and the commit that made it happen. I built it with Claude
 Code as a pair programmer. The calls about what to build, what to cut and
 how it should feel were mine, and this log is a record of them.
 
-**July 28 – November 19, 2026 · 36 commits on `claude/soccer-playstyle-matching-saas-mplk26`**
+**July 28 – November 19, 2026 · 39 commits on `claude/soccer-playstyle-matching-saas-mplk26`**
 
 ## At a glance
 
@@ -25,6 +25,7 @@ how it should feel were mine, and this log is a record of them.
 | Oct 23 | A roadmap for going live with real data | [d347122] |
 | Oct 23 | Getting the real AI ready | [54675d0] |
 | Nov 19 | A real quiz for $0 | [47f7dce] [2f49549] |
+| Nov 19 | Scouted by others: coaches and teammates rate you | [8291df6] [5a47a84] |
 
 ---
 
@@ -230,6 +231,61 @@ ball-playing center back Van Dijk. I asked for it all to be documented, so
 `docs/10-quiz-scoring.md` explains how the scoring works, with the full
 answer table. ([47f7dce], [2f49549])
 
+## 17. Scouted by others · Nov 19
+
+Right after the free quiz shipped, I asked whether a quiz with no AI was
+really better than an AI quiz that could improve over time. Then I asked the
+bigger question: is the quiz even a good feature? Athletes can think they
+play a certain way when they really don't, and a scoring table, AI or not,
+can only score what the player says about themselves. I wanted a better
+answer to that than "upload your highlight tape."
+
+The answer we landed on: let the people who actually watch you play scout
+you. I asked to see it before anything was built. My first question about
+the preview was what the *coach* sees when they rate a player. My idea was
+to make it like the 2K player builder: they drag bars to set your strengths
+and weaknesses, then write one sentence on why. I also asked whether that
+meant I should bring the AI back. The answer was not yet. The bars do the
+scoring, so the AI's only job would be reading the sentences (checking them
+for anything nasty, and later summarizing them), and that can wait until
+there's money. Then I added one more thing: a section on the dashboard
+where you can see what others say about you, so you can learn from it.
+They might notice things you don't.
+
+The preview went through three versions, ending with 8 decisions to make. I
+liked it and went with the recommended answer on all of them:
+
+1. **A coach's rating counts double.** They see the most games.
+2. **Ratings are anonymous.** The player only sees the average.
+3. **At least 2 ratings** before anything shows, so no single rating is on display.
+4. **The scouted match leads**, with the self-scout match underneath.
+5. **No parents** as raters at first.
+6. **A 660-point budget** (average 55 a bar), so nobody can rate you 90 at everything.
+7. **Teammate comments only the player sees.** Coach comments go on the
+   recruiting profile only if the player ticks a box. The AI comment check
+   comes later; for now it's a free word filter and a report button.
+8. **Re-rate every 4 weeks**, as a reminder the player can turn off.
+
+What got built: a private link the player sends out. A coach or teammate
+opens it, says who they are, rates 12 bars on the budget (each bar has a
+plain description and marks for team average, team best and "any level"),
+and writes one sentence each on the bars they rated highest and lowest. No
+account needed, about 2 minutes, and the thank-you screen invites them to
+find their own pro twin. The new **What others see** tab shows the scouted
+match, a you-vs-your-scouts chart, hidden strengths and blind spots with a
+tip for each, everyone's comments, and a practice habit for the biggest
+blind spot. The recruiting profile gets a "Rated by coach + 2 teammates"
+badge and the coach's quote if I approve it. The quiz is now called the
+**self-scout**.
+
+Two things work differently from the preview: the scouted match leads in the
+new tab and on the profile but not yet on the main scoreboard, and the
+re-rate reminder is a dashboard banner rather than an email, because email
+needs a paid service. The rules, the reasons for each, and the safety
+limits (raters have no account, so the role is self-declared and someone
+determined could rate twice) are in `docs/11-scouted-by-others.md`.
+([8291df6], [5a47a84])
+
 ---
 
 ## Patterns in how I worked
@@ -237,6 +293,7 @@ answer table. ([47f7dce], [2f49549])
 - **See it before building it.** For anything visual (the redesign, the motion pass) I asked for options and a preview first, then decided.
 - **Test it free before paying for it.** Demo AI mode and local storage let me prove the product before spending on API keys or cloud storage.
 - **Film over self-report.** The point is to show players how they *actually* play, which is why film became the main path and the quiz the backup.
+- **Others see what you don't.** When I doubted the quiz, the fix wasn't a smarter quiz but more eyes: coaches and teammates rating the same bars.
 - **Be honest about what's real.** The demo AI output, the estimated heat map and the sample sign-up preview are all labeled as such.
 - **Keep it reversible.** Effects sit behind switches, and big changes happen in one commit each, so any decision can be undone cleanly.
 
@@ -245,7 +302,9 @@ answer table. ([47f7dce], [2f49549])
 The full plan is in [09-going-live-roadmap.md](09-going-live-roadmap.md). In short:
 
 - A phone layout (next up: first users will come from TikTok and Instagram links)
-- A free public beta, so my first 5 players can use the real quiz
+- A free public beta, so my first 5 players can use the real quiz and send their scouting links
+- Make the scouted match the headline on the main scoreboard once a player has 2+ ratings
+- An AI check on scouting comments and re-rate reminder emails, once there's money
 - Turn on the real AI for film, once there's money for it
 - Build a labeled test set of real reels and measure film accuracy
 - Heat maps built from real film
@@ -285,3 +344,5 @@ The full plan is in [09-going-live-roadmap.md](09-going-live-roadmap.md). In sho
 [54675d0]: https://github.com/beanswithmayo12/playstyle-finder/commit/54675d0
 [47f7dce]: https://github.com/beanswithmayo12/playstyle-finder/commit/47f7dce
 [2f49549]: https://github.com/beanswithmayo12/playstyle-finder/commit/2f49549
+[8291df6]: https://github.com/beanswithmayo12/playstyle-finder/commit/8291df6
+[5a47a84]: https://github.com/beanswithmayo12/playstyle-finder/commit/5a47a84
