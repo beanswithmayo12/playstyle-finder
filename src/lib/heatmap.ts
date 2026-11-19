@@ -10,6 +10,7 @@
  */
 
 import type { MetricKey, MetricVector, PositionGroup } from "@/lib/metrics";
+import { TENDENCIES } from "@/data/tendencies";
 
 export type Foot = "LEFT" | "RIGHT" | "BOTH";
 /** Which flank a wide player works; BOTH when it isn't known. */
@@ -64,21 +65,6 @@ export function densityGrid(points: PitchPoint[], sigmaMetres = 10): number[][] 
   }
   return max > 0 ? cells.map((row) => row.map((v) => v / max)) : cells;
 }
-
-const TENDENCY: Record<MetricKey, [text: string, detail: string]> = {
-  dribbleDensity: ["Takes defenders on 1v1", "Goes at the defender instead of recycling the ball."],
-  explosiveness: ["Explodes into space with a quick first step", "Sprints in behind before the defender can react."],
-  verticalProgression: ["Looks forward first", "Plays and carries the ball toward goal early."],
-  finishingInstinct: ["Gets into the box to finish", "Arrives in scoring spots and takes the shot."],
-  spatialCreation: ["Finds pockets between the lines", "Drifts inside to receive where defenders can't reach."],
-  passingRange: ["Switches play with longer passes", "Moves the ball across the pitch in one pass."],
-  tempoControl: ["Sets the tempo on the ball", "Keeps it moving with quick, short combinations."],
-  scanning: ["Checks shoulders before receiving", "Knows the next move before the ball arrives."],
-  pressingIntensity: ["Presses high to win it back", "Sprints at the ball carrier the moment it's lost."],
-  defensivePositioning: ["Holds shape and reads danger early", "Gets back into position and cuts out passes."],
-  duelAggression: ["Goes looking for duels", "Steps in and contests every loose ball."],
-  endurance: ["Covers ground box to box", "Still running hard late in the game."],
-};
 
 /** Flank y for wide roles. */
 function flanks(position: PositionGroup, foot: Foot, side?: Side): number[] {
@@ -165,10 +151,10 @@ export function buildHeatMap(position: PositionGroup, foot: Foot, metrics: Metri
     cells: densityGrid(estimatedPoints(position, foot, metrics, side)),
     zone: zoneLabel(position, foot, side),
     // The athlete's three strongest traits, read as on-pitch habits.
-    tendencies: (Object.keys(TENDENCY) as MetricKey[])
+    tendencies: (Object.keys(TENDENCIES) as MetricKey[])
       .sort((a, b) => metrics[b] - metrics[a])
       .slice(0, 3)
-      .map((k) => ({ key: k, text: TENDENCY[k][0], detail: TENDENCY[k][1] })),
+      .map((k) => ({ key: k, text: TENDENCIES[k][0], detail: TENDENCIES[k][1] })),
     moveSide: f.length === 1 && f[0] > 50 ? "right" : "left",
   };
 }

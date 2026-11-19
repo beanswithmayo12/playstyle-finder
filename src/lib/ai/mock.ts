@@ -1,9 +1,8 @@
 /**
- * MOCK AI MODE — set MOCK_AI=1 in .env to run the whole product with zero
- * Anthropic API calls. Metrics are derived deterministically from the quiz
- * answers via keyword heuristics, so different answers still produce
- * different (and directionally sensible) matches. Output is clearly labeled
- * as demo content. Real mode is untouched when the flag is off.
+ * MOCK AI MODE — set MOCK_AI=1 in .env to run the film pipeline with zero
+ * Anthropic API calls: canned events, scored here by keyword heuristics
+ * plus a position lean. Output is clearly labeled as demo content. The quiz
+ * doesn't use this; it has its own real scoring (src/lib/quiz-scoring.ts).
  */
 
 import {
@@ -98,25 +97,4 @@ export function mockQuestionnaireAnalysis(rawAnswers: unknown): QuestionnaireAna
     scoutNotes:
       "[Demo mode] Profile generated from questionnaire keywords without AI — enable a real ANTHROPIC_API_KEY and remove MOCK_AI for genuine scouting analysis.",
   };
-}
-
-export function mockExplanation(args: {
-  proKnownAs: string;
-  archetype: string;
-  styleSummary: string;
-  topGaps: string[];
-}): string {
-  return [
-    `[Demo mode — sample scouting report. Real reports are written by AI from your actual metric profile.]`,
-    ``,
-    `THE VERDICT: Your answers profile you as a ${args.archetype.toLowerCase()} — the mold of ${args.proKnownAs}. The shape of your game (where you take risks, how you move, what you do off the ball) lines up with how ${args.proKnownAs} plays their role.`,
-    ``,
-    `THE TACTICAL WHY: ${args.styleSummary}`,
-    ``,
-    `THE GAP: The biggest distances between your game and ${args.proKnownAs}'s are ${args.topGaps.join(", ")}. Those are trainable — that's what an 8-week block is for.`,
-    ``,
-    `STUDY LIKE A PRO:`,
-    `- Watch the study clips below and track one habit per viewing.`,
-    `- Steal one pattern per week and use it in your next match.`,
-  ].join("\n");
 }

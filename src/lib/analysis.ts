@@ -5,12 +5,12 @@
 
 import Anthropic from "@anthropic-ai/sdk";
 import { prisma } from "@/lib/db";
-import { METRIC_KEYS, type MetricConfidence, type MetricVector, type PositionGroup } from "@/lib/metrics";
+import type { MetricConfidence, MetricVector, PositionGroup } from "@/lib/metrics";
 import { displayMatchPercent, rankMatches, type ProCandidate } from "@/lib/matching";
 import { MATCH_EXPLAINER_SYSTEM } from "@/lib/prompts";
 import { createMessage } from "@/lib/ai/client";
-import { isMockAI, mockExplanation } from "@/lib/ai/mock";
-import { METRIC_LABELS } from "@/components/metric-labels";
+import { isMockAI } from "@/lib/ai/mock";
+import { writeMatchReport } from "@/lib/match-report";
 
 export interface MatchOutcome {
   assessmentId: string;
@@ -32,6 +32,8 @@ export async function completeAssessment(args: {
   confidence: MetricConfidence;
   scoutNotes: string;
   eventLog?: unknown;
+  /** Have AI write the report. Defaults to on whenever demo mode is off. */
+  aiReport?: boolean;
 }): Promise<MatchOutcome> {
   const pros = await prisma.proPlayer.findMany({ where: { active: true } });
   const candidates: ProCandidate[] = pros.map((p) => ({
@@ -48,17 +50,17 @@ export async function completeAssessment(args: {
   const bestPro = pros.find((p) => p.id === best.pro.id)!;
 
   let explanationText: string;
-  if (isMockAI()) {
-    const topGaps = METRIC_KEYS.map((k) => ({ k, d: best.deltas[k] }))
-      .filter((g) => g.d > 0)
-      .sort((a, b) => b.d - a.d)
-      .slice(0, 3)
-      .map((g) => `${METRIC_LABELS[g.k]} (−${Math.round(g.d)})`);
-    explanationText = mockExplanation({
-      proKnownAs: bestPro.knownAs,
-      archetype: bestPro.archetype,
-      styleSummary: bestPro.styleSummary,
-      topGaps,
+  if (!(args.aiReport ?? !isMockAI())) {
+    explanationText = writeMatchReport({
+      athlete: args.metrics,
+      pro: {
+        knownAs: bestPro.knownAs,
+        archetype: bestPro.archetype,
+        styleSummary: bestPro.styleSummary,
+        metrics: bestPro.metrics as MetricVector,
+      },
+      deltas: best.deltas,
+      runnersUp: ranked.slice(1).map((r) => r.pro.knownAs),
     });
   } else {
     const explanation = await createMessage("match explanation", {

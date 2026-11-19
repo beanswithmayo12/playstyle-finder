@@ -181,7 +181,7 @@ export default async function PlayerProfilePage({
           )}
 
           <footer className="mt-12 border-t border-rule pt-6 text-center text-xs text-faint">
-            Ratings are AI estimates from game film and a player questionnaire — a starting point
+            Ratings are estimates from game film or a player questionnaire — a starting point
             for scouting, not an official evaluation.
             <div className="mt-4">
               <Link href="/" className="text-soft underline hover:text-cobalt">

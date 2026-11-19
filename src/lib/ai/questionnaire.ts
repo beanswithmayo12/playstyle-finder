@@ -1,8 +1,10 @@
 import Anthropic from "@anthropic-ai/sdk";
 import { METRIC_KEYS, type MetricConfidence, type MetricVector } from "@/lib/metrics";
 import { QUESTIONNAIRE_ANALYST_SYSTEM } from "@/lib/prompts";
+import type { QuizAnswers } from "@/data/quiz";
+import { scoreQuiz } from "@/lib/quiz-scoring";
 import { createMessage } from "./client";
-import { isMockAI, mockQuestionnaireAnalysis } from "./mock";
+import { isMockAI } from "./mock";
 
 const metricProperties = Object.fromEntries(
   METRIC_KEYS.map((k) => [k, { type: "integer", minimum: 0, maximum: 100 }]),
@@ -42,15 +44,34 @@ export interface QuestionnaireAnalysis {
   scoutNotes: string;
 }
 
-export async function analyzeQuestionnaire(rawAnswers: unknown): Promise<QuestionnaireAnalysis> {
-  if (isMockAI()) return mockQuestionnaireAnalysis(rawAnswers);
+/**
+ * Whether the quiz is scored by AI. Off by default: the scoring table
+ * (src/lib/quiz-scoring.ts) is real and free. Set QUIZ_AI=1 to have Claude
+ * score the answers and write the report instead (ignored in demo mode).
+ */
+export function quizUsesAi(): boolean {
+  return process.env.QUIZ_AI === "1" && !isMockAI();
+}
+
+export async function analyzeQuestionnaire(answers: QuizAnswers): Promise<QuestionnaireAnalysis> {
+  if (!quizUsesAi()) return scoreQuiz(answers);
 
   const res = await createMessage("quiz scoring", {
     max_tokens: 2000,
     system: QUESTIONNAIRE_ANALYST_SYSTEM,
     tools: [submitMetricsTool],
     tool_choice: { type: "tool", name: "submit_metrics" },
-    messages: [{ role: "user", content: JSON.stringify(rawAnswers) }],
+    messages: [
+      {
+        role: "user",
+        content: JSON.stringify({
+          position: answers.positionGroup,
+          preferredFoot: answers.preferredFoot,
+          playingLevel: answers.playingLevel,
+          answers: answers.tactical.map((t) => ({ question: t.question, answer: t.answer })),
+        }),
+      },
+    ],
   });
 
   const call = res.content.find(

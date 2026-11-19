@@ -2,8 +2,9 @@
  * POST /api/analyze/text — questionnaire analysis, synchronous.
  *
  * Body: QuizAnswers (src/data/quiz.ts) — profile fields + tactical answers.
- * Flow: upsert user/profile → Claude scores metrics → match against pro
- * roster → Claude writes explanation → persist Assessment + MatchResult.
+ * Flow: upsert user/profile → score the answers (free scoring table, or
+ * Claude when QUIZ_AI=1) → match against pro roster → write the scouting
+ * report → persist Assessment + MatchResult.
  * The user row is upserted from the Clerk session here so the funnel never
  * depends on webhook delivery timing.
  */
@@ -14,7 +15,8 @@ import { ensureUser } from "@/lib/users";
 import { isCompleteVector, type PositionGroup } from "@/lib/metrics";
 import { PROMPT_VERSION } from "@/lib/prompts";
 import { AI_MODEL } from "@/lib/ai/client";
-import { analyzeQuestionnaire } from "@/lib/ai/questionnaire";
+import { analyzeQuestionnaire, quizUsesAi } from "@/lib/ai/questionnaire";
+import { QUIZ_SCORING_VERSION } from "@/data/quiz-scoring";
 import { completeAssessment } from "@/lib/analysis";
 import type { QuizAnswers } from "@/data/quiz";
 import type { Foot, PlayingLevel } from "@/generated/prisma/enums";
@@ -68,12 +70,8 @@ async function handleAnalyze(req: NextRequest) {
   });
 
   // 1. Score the questionnaire into the canonical metric vector.
-  const scored = await analyzeQuestionnaire({
-    position: body.positionGroup,
-    preferredFoot: body.preferredFoot,
-    playingLevel: body.playingLevel,
-    answers: body.tactical.map((t) => ({ question: t.question, answer: t.answer })),
-  });
+  const useAi = quizUsesAi();
+  const scored = await analyzeQuestionnaire(body);
   if (!isCompleteVector(scored.metrics)) {
     return NextResponse.json({ error: "analysis failed, please retry" }, { status: 502 });
   }
@@ -85,7 +83,9 @@ async function handleAnalyze(req: NextRequest) {
       inputType: "QUESTIONNAIRE",
       status: "PROCESSING",
       rawAnswers: body as never,
-      modelInfo: { model: AI_MODEL, promptVersion: PROMPT_VERSION },
+      modelInfo: useAi
+        ? { model: AI_MODEL, promptVersion: PROMPT_VERSION }
+        : { scoring: QUIZ_SCORING_VERSION },
     },
   });
 
@@ -95,6 +95,7 @@ async function handleAnalyze(req: NextRequest) {
     metrics: scored.metrics,
     confidence: scored.confidence,
     scoutNotes: scored.scoutNotes,
+    aiReport: useAi,
   });
 
   return NextResponse.json({
