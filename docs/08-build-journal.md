@@ -5,7 +5,7 @@ each step, why, and the commit that made it happen. I built it with Claude
 Code as a pair programmer. The calls about what to build, what to cut and
 how it should feel were mine, and this log is a record of them.
 
-**July 28 – October 23, 2026 · 33 commits on `claude/soccer-playstyle-matching-saas-mplk26`**
+**July 28 – November 19, 2026 · 36 commits on `claude/soccer-playstyle-matching-saas-mplk26`**
 
 ## At a glance
 
@@ -24,6 +24,7 @@ how it should feel were mine, and this log is a record of them.
 | Oct 23 | Hover pop and dashboard tabs | [4923d59] [563ad2f] |
 | Oct 23 | A roadmap for going live with real data | [d347122] |
 | Oct 23 | Getting the real AI ready | [54675d0] |
+| Nov 19 | A real quiz for $0 | [47f7dce] [2f49549] |
 
 ---
 
@@ -205,6 +206,30 @@ cost so I'll know the real price of a quiz and a reel, setup mistakes (no
 key, wrong key, wrong model) show plain-English errors, and
 `npm run ai:check` confirms my key works before I test the site. ([54675d0])
 
+## 16. A real quiz for $0 · Nov 19
+
+Preparing for Demo Day made me add up what running this for real costs. The
+only part that really needs money is the AI watching film; the database,
+hosting and sign-in all have free plans. I don't have money to spend right
+now, so I decided to make the best of what I can control.
+
+The biggest thing in my control was the quiz. It was still running on demo
+scoring (keyword matching with a bit of randomness, and reports labeled
+"Demo mode"). I had it rebuilt as a real **scoring table**: every quiz
+answer moves specific ratings by a set amount on top of a head start for
+the player's position. The same answers always give the same result, it
+costs nothing to run, and a coach could read and tune the numbers. The
+scout's notes and the match report are now written from the player's real
+ratings and the pro's profile, with no "Demo mode" label. AI scoring is
+still there as an option (`QUIZ_AI=1`) for when I can afford it, and film
+stays demo until then.
+
+I tested it with five very different players. The dribbling winger matched
+Vinícius Jr., the holding midfielder Rodri, the poacher Haaland, and the
+ball-playing center back Van Dijk. I asked for it all to be documented, so
+`docs/10-quiz-scoring.md` explains how the scoring works, with the full
+answer table. ([47f7dce], [2f49549])
+
 ---
 
 ## Patterns in how I worked
@@ -219,11 +244,13 @@ key, wrong key, wrong model) show plain-English errors, and
 
 The full plan is in [09-going-live-roadmap.md](09-going-live-roadmap.md). In short:
 
-- Turn on the real AI and check 20 quiz reports by hand
+- A phone layout (next up: first users will come from TikTok and Instagram links)
+- A free public beta, so my first 5 players can use the real quiz
+- Turn on the real AI for film, once there's money for it
 - Build a labeled test set of real reels and measure film accuracy
 - Heat maps built from real film
 - Pro ratings from real match stats, and a coach review of the programs
-- A phone layout, legal basics, and launch
+- Legal basics, then launch
 - A custom model trained on real user film, once there's enough of it
 - A `main` branch with pull requests, for when there's a team or a deploy
 
@@ -256,3 +283,5 @@ The full plan is in [09-going-live-roadmap.md](09-going-live-roadmap.md). In sho
 [563ad2f]: https://github.com/beanswithmayo12/playstyle-finder/commit/563ad2f
 [d347122]: https://github.com/beanswithmayo12/playstyle-finder/commit/d347122
 [54675d0]: https://github.com/beanswithmayo12/playstyle-finder/commit/54675d0
+[47f7dce]: https://github.com/beanswithmayo12/playstyle-finder/commit/47f7dce
+[2f49549]: https://github.com/beanswithmayo12/playstyle-finder/commit/2f49549
