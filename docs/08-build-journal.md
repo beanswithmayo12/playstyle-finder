@@ -5,7 +5,7 @@ each step, why, and the commit that made it happen. I built it with Claude
 Code as a pair programmer. The calls about what to build, what to cut and
 how it should feel were mine, and this log is a record of them.
 
-**July 28 – December 11, 2026 · 45 commits on `claude/soccer-playstyle-matching-saas-mplk26`**
+**July 28 – December 11, 2026 · 47 commits on `claude/soccer-playstyle-matching-saas-mplk26`**
 
 ## At a glance
 
@@ -29,6 +29,7 @@ how it should feel were mine, and this log is a record of them.
 | Nov 19 | Fake ratings to preview it, and a fairer comparison | [cd690ff] |
 | Nov 19 | The scouted match takes the headline | [12211b0] |
 | Dec 11 | Concierge film: real film reports for $0 | [601efa8] |
+| Dec 11 | Players upload on the site; tapes wait for review | [7f2d3f0] |
 
 ---
 
@@ -374,6 +375,25 @@ the dashboard shows "film-verified," the heat map is built from the logged
 spots, and the film page plays the tape with every moment listed. My own
 tape is next. ([601efa8])
 
+## 21. Upload on the site, like the app intended · Dec 11
+
+The first version of concierge mode had players send their tape some other
+way, and I'd have to put each one in my Drive myself. I asked if their
+uploads could go into my Drive automatically. A Google Form could do that,
+but that's not what I wanted: I wanted players to just upload their file on
+the website, the way the app was designed. I asked if that's what I needed
+the API for. It isn't. Uploading only needs storage (Cloudflare R2, free up
+to 10 GB); the API is only for the AI watching the film.
+
+So now players upload on the site like normal, and in concierge mode the
+tape waits in a review queue instead of going to the AI. They see "Your
+film is with our scout," on the upload page and on their dashboard. On my
+end, one command lists the queue and downloads every waiting tape, already
+cut into frames, with the analysis file filled in except for the actions.
+After a review session, the import completes that same upload, so the key
+moments play their own clips. Importing the same tape twice is refused.
+([7f2d3f0])
+
 ---
 
 ## Patterns in how I worked
@@ -392,6 +412,7 @@ The full plan is in [09-going-live-roadmap.md](09-going-live-roadmap.md). In sho
 - A phone layout (next up: first users will come from TikTok and Instagram links)
 - A free public beta, so my first 5 players can use the real quiz and send their scouting links
 - Review the first 10–20 tapes by hand (concierge mode), starting with my own
+- Set up Cloudflare R2 so players can upload on the live site
 - An AI check on scouting comments and re-rate reminder emails, once there's money
 - Turn on the real AI for film, once there's money for it
 - Build a labeled test set of real reels and measure film accuracy (the concierge tapes are the start of it)
@@ -437,3 +458,4 @@ The full plan is in [09-going-live-roadmap.md](09-going-live-roadmap.md). In sho
 [cd690ff]: https://github.com/beanswithmayo12/playstyle-finder/commit/cd690ff
 [12211b0]: https://github.com/beanswithmayo12/playstyle-finder/commit/12211b0
 [601efa8]: https://github.com/beanswithmayo12/playstyle-finder/commit/601efa8
+[7f2d3f0]: https://github.com/beanswithmayo12/playstyle-finder/commit/7f2d3f0
