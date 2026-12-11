@@ -31,6 +31,7 @@ Free Analysis  →  "You match Kevin De Bruyne"  →  Study Dashboard  →  Paid
 | [docs/09-going-live-roadmap.md](docs/09-going-live-roadmap.md) | Going live: replacing every demo and placeholder piece with the real thing, then launching |
 | [docs/10-quiz-scoring.md](docs/10-quiz-scoring.md) | How the quiz is scored without AI, and how to tune it |
 | [docs/11-scouted-by-others.md](docs/11-scouted-by-others.md) | Coach and teammate ratings: the rules, why, and the safety limits |
+| [docs/12-concierge-film.md](docs/12-concierge-film.md) | Hand-reviewed film for the beta: the runbook, the logging rules, and how film is scored for free |
 
 ## Starter Code
 

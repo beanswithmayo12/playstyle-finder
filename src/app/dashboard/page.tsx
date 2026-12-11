@@ -74,6 +74,10 @@ export default async function DashboardPage({
   const { reveal } = await searchParams;
   const appUrl = process.env.NEXT_PUBLIC_APP_URL ?? "http://localhost:3000";
 
+  // The latest film log: its pitch locations (when logged) make the heat map real.
+  const film = await loadFilmBreakdown(user.id);
+  const filmEvents = film?.events ?? [];
+
   // The self-scout view: the stored match from the quiz or film.
   const runnerRefs = (match.runnersUp as { proPlayerId: string; similarity: number }[]) ?? [];
   const runnerPros = await prisma.proPlayer.findMany({
@@ -94,6 +98,7 @@ export default async function DashboardPage({
     }),
     explanation: match.explanation,
     shareUrl: `${appUrl}/m/${match.id}`,
+    filmEvents,
   });
 
   // The scouted view: coach + teammate ratings (docs/11), once 2+ people have
@@ -127,6 +132,7 @@ export default async function DashboardPage({
         ratedBy: describeRaters(scouted.counts),
       }),
       shareUrl: `${appUrl}/m/${match.id}?v=scouted`,
+      filmEvents,
     });
   }
 
@@ -140,7 +146,6 @@ export default async function DashboardPage({
     scouted,
   });
 
-  const film = await loadFilmBreakdown(user.id);
   const filmPanel =
     film && film.moments.length > 0
       ? { moments: film.moments, videoUrl: film.videoUrl, line: statLine(film.stats, 2) }

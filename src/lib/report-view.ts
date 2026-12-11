@@ -6,7 +6,8 @@
 
 import { METRIC_KEYS, type MetricVector, type PositionGroup } from "@/lib/metrics";
 import { buildOverall } from "@/lib/build";
-import { buildHeatMap, type Foot, type HeatMap } from "@/lib/heatmap";
+import { buildFilmHeatMap, buildHeatMap, type Foot, type HeatMap } from "@/lib/heatmap";
+import type { VideoEvent } from "@/lib/ai/video";
 import { displayMatchPercent } from "@/lib/matching";
 import { FLAIR } from "@/lib/flair";
 import { PRO_SIDES } from "@/data/pro-sides";
@@ -67,6 +68,8 @@ export function buildReportView(args: {
   runnersUp: { knownAs: string; similarity: number }[];
   explanation: string;
   shareUrl: string;
+  /** The latest film log: its pitch locations make the heat map real. */
+  filmEvents?: VideoEvent[];
 }): ReportView {
   const proMetrics = args.pro.metrics as MetricVector;
   const proPosition = args.pro.positionGroup as PositionGroup;
@@ -99,7 +102,9 @@ export function buildReportView(args: {
     athleteMetrics: args.athlete,
     proMetrics,
     explanation: args.explanation,
-    heat: buildHeatMap(args.position, args.foot, args.athlete),
+    heat:
+      buildFilmHeatMap(args.filmEvents ?? [], args.athlete) ??
+      buildHeatMap(args.position, args.foot, args.athlete),
     proHeat: FLAIR.proHeatMap
       ? {
           name: args.pro.knownAs,

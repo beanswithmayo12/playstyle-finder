@@ -12,6 +12,13 @@ export interface VideoEvent {
   description: string;
   outcome?: "success" | "fail" | "unclear"; // absent on pre-1.1.0 event logs
   confidence: number;
+  /**
+   * Where on the pitch it happened, in the player's attacking frame, 0–100:
+   * x = own goal line → opponent's goal line, y = left touchline → right.
+   * Logged by hand in concierge mode (docs/12); absent from AI event logs so far.
+   */
+  x?: number;
+  y?: number;
 }
 
 const submitEventsTool: Anthropic.Tool = {

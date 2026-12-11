@@ -31,6 +31,8 @@ export interface Tendency {
 export interface HeatMap {
   /** rows × cols densities, 0–1, row 0 = left touchline, col 0 = own goal line */
   cells: number[][];
+  /** Built from where logged film actions happened (not an estimate); how many. */
+  filmActions?: number;
   /** e.g. "Central · final third" */
   zone: string;
   tendencies: Tendency[];
@@ -156,6 +158,38 @@ export function buildHeatMap(position: PositionGroup, foot: Foot, metrics: Metri
       .slice(0, 3)
       .map((k) => ({ key: k, text: TENDENCIES[k][0], detail: TENDENCIES[k][1] })),
     moveSide: f.length === 1 && f[0] > 50 ? "right" : "left",
+  };
+}
+
+/** Film needs at least this many located actions before its map replaces the estimate. */
+export const MIN_FILM_POINTS = 5;
+
+/**
+ * The real heat map: built from where each logged film action happened
+ * (VideoEvent x/y). Null when too few actions have a location, so the
+ * caller falls back to the estimate. Tendencies still come from the ratings.
+ */
+export function buildFilmHeatMap(
+  events: { x?: number; y?: number }[],
+  metrics: MetricVector,
+): HeatMap | null {
+  const points: PitchPoint[] = events
+    .filter((e) => Number.isFinite(e.x) && Number.isFinite(e.y))
+    .map((e) => ({ x: clamp(e.x!, 0, 100), y: clamp(e.y!, 0, 100), weight: 1 }));
+  if (points.length < MIN_FILM_POINTS) return null;
+  const cells = densityGrid(points, 8);
+  const shares = zoneShares(cells);
+  const top = shares.indexOf(Math.max(...shares));
+  const meanY = points.reduce((s, p) => s + p.y, 0) / points.length;
+  return {
+    cells,
+    filmActions: points.length,
+    zone: zoneName(top),
+    tendencies: (Object.keys(TENDENCIES) as MetricKey[])
+      .sort((a, b) => metrics[b] - metrics[a])
+      .slice(0, 3)
+      .map((k) => ({ key: k, text: TENDENCIES[k][0], detail: TENDENCIES[k][1] })),
+    moveSide: meanY > 50 ? "right" : "left",
   };
 }
 

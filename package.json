@@ -15,6 +15,8 @@
     "tune:matcher": "tsx scripts/tune-matcher.ts",
     "ai:check": "tsx scripts/ai-check.ts",
     "scout:demo": "tsx scripts/demo-scout-ratings.ts",
+    "film:frames": "tsx scripts/film-frames.ts",
+    "film:import": "tsx scripts/import-film.ts",
     "db:sync": "prisma db push && prisma generate && prisma db seed"
   },
   "dependencies": {

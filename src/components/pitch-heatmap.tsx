@@ -37,7 +37,9 @@ function HeatLayer({ cells, color, opacity }: { cells: number[][]; color: string
 }
 
 /**
- * "Where you play": demo heat map plus common tendencies. Flair 3 adds the
+ * "Where you play": heat map plus common tendencies. Built from where logged
+ * film actions happened when there are enough (labeled "From your film"),
+ * otherwise an estimate labeled "Demo". Flair 3 adds the
  * You / pro / Both toggle, 4 the zone hover, and 5 the drawn tendency moves.
  */
 export function PitchHeatmap({
@@ -92,9 +94,15 @@ export function PitchHeatmap({
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div className="flex items-center gap-3">
               <h2 className="label">Where you play</h2>
-              <span className="border border-rule px-1.5 py-0.5 font-mono text-[10px] tracking-widest text-soft uppercase">
-                Demo
-              </span>
+              {heat.filmActions ? (
+                <span className="border border-good px-1.5 py-0.5 font-mono text-[10px] tracking-widest text-good uppercase">
+                  From your film · {heat.filmActions} actions
+                </span>
+              ) : (
+                <span className="border border-rule px-1.5 py-0.5 font-mono text-[10px] tracking-widest text-soft uppercase">
+                  Demo
+                </span>
+              )}
             </div>
             {proView && (
               <div role="group" aria-label="Whose heat map" className="inline-flex border border-rule-strong font-mono text-xs">
@@ -252,7 +260,9 @@ export function PitchHeatmap({
           <p className="mt-3 text-xs text-faint">
             {FLAIR.tendencyMoves && "Hover a tendency to see the move. "}
             {FLAIR.zoneHover && "Hover the pitch to see where you spend your time. "}
-            Estimated from your position and ratings. Heat maps from your actual film are coming.
+            {heat.filmActions
+              ? `Built from where your ${heat.filmActions} logged film actions happened. Tendencies come from your ratings.`
+              : "Estimated from your position and ratings. Send your film to see where you really play."}
           </p>
         </div>
       </div>

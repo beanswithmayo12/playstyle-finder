@@ -10,8 +10,8 @@ each ends with something you can test yourself.
 | What the player sees | Where it comes from today | What makes it real | Phase |
 |---|---|---|---|
 | ~~Quiz ratings, scout's notes, match explanation~~ | ✅ **Real now, and free:** a scoring table plus a report written from the numbers ([docs/10](10-quiz-scoring.md)) | Optional: AI scoring with `QUIZ_AI=1` | done |
-| Film key moments and stats | Demo mode: the same 8 canned events for every reel | Real AI frame analysis | 1–2 |
-| "Where you play" heat map | Estimated from position, foot and ratings | The AI tags where on the pitch each action happens | 2 |
+| Film key moments and stats | Demo mode: the same 8 canned events for every reel. **During the beta: real, reviewed by hand** ([docs/12](12-concierge-film.md)) | Real AI frame analysis | 1–2 |
+| "Where you play" heat map | Estimated from position, foot and ratings. **Real for hand-reviewed tapes** ([docs/12](12-concierge-film.md)) | The AI tags where on the pitch each action happens | 2 |
 | Pro ratings (all 36 pros) and the pro OVRs | Hand-typed estimates in `src/data/pros.ts` | Numbers computed from real match stats | 3 |
 | Which side wingers and fullbacks play on | Hand-entered for 10 pros (`src/data/pro-sides.ts`) | The same stats source as the ratings | 3 |
 | Study clips | YouTube *search* links | Curated, specific videos | 3 |
@@ -96,7 +96,9 @@ did, and we can *prove* it with numbers.
    how long one request may run, so test a full 3-minute reel once deployed.
    If it gets cut off, move video processing to a small separate worker
    service.
-4. **Build a test set. This is the most important step.** Collect 20–30 real
+4. **Build a test set. This is the most important step.** The tapes
+   reviewed by hand during the beta ([docs/12](12-concierge-film.md)) are
+   the start of it: each one is already labeled. Collect 20–30 real
    highlight reels (yours, teammates', friends', with their permission) and
    hand-label them: every action's time, type (take-on, shot, pass...),
    whether it worked, and roughly where on the pitch. Then run the AI on

@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { METRIC_KEYS, type MetricVector } from "@/lib/metrics";
 import {
+  buildFilmHeatMap,
   buildHeatMap,
   densityGrid,
   estimatedPoints,
@@ -101,5 +102,24 @@ describe("zones and overlap", () => {
     const cb = buildHeatMap("CB", "RIGHT", vec(60)).cells;
     expect(heatOverlap(st, st)).toBe(100);
     expect(heatOverlap(st, cb)).toBeLessThan(40);
+  });
+});
+
+describe("buildFilmHeatMap", () => {
+  const m = Object.fromEntries(METRIC_KEYS.map((k) => [k, 50])) as MetricVector;
+
+  it("needs at least 5 located actions, otherwise the estimate is used", () => {
+    const few = Array.from({ length: 4 }, () => ({ x: 80, y: 10 }));
+    expect(buildFilmHeatMap(few, m)).toBeNull();
+    expect(buildFilmHeatMap([{}, {}, {}, {}, {}, {}], m)).toBeNull();
+  });
+
+  it("puts the heat where the actions happened", () => {
+    const leftWing = Array.from({ length: 8 }, (_, i) => ({ x: 75 + i, y: 8 }));
+    const heat = buildFilmHeatMap(leftWing, m)!;
+    expect(heat.filmActions).toBe(8);
+    expect(heat.zone).toBe("Left wing · final third");
+    expect(heat.moveSide).toBe("left");
+    expect(zoneShares(heat.cells)[2 * 5 + 0]).toBeGreaterThan(0.5);
   });
 });

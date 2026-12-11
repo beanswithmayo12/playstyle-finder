@@ -1,5 +1,11 @@
 # Project notes for Claude
 
+## Concierge film reviews
+
+When the user brings a highlight tape to analyze by hand ("concierge film
+review"), follow `docs/12-concierge-film.md` exactly: the logging rules,
+the file format, and never committing tapes, frames or analysis files.
+
 ## Keep the build journal up to date
 
 `docs/08-build-journal.md` records every change to this project and the

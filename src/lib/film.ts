@@ -9,6 +9,7 @@ export interface FilmBreakdownData {
   stats: FilmStat[];
   moments: FilmMoment[];
   videoUrl: string | null; // null when the reel is gone (storage cleanup)
+  events: VideoEvent[];
 }
 
 /**
@@ -47,5 +48,6 @@ export async function loadFilmBreakdown(
     stats: computeFilmStats(events),
     moments: filmMoments(events),
     videoUrl,
+    events,
   };
 }
