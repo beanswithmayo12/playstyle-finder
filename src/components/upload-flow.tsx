@@ -10,7 +10,7 @@ import { SiteHeader } from "@/components/site-header";
 import { SignUpStage } from "@/components/signup-stage";
 import { VideoDropzone, reelContentType } from "./video-dropzone";
 
-type Stage = "form" | "uploading" | "analyzing" | "error";
+type Stage = "form" | "uploading" | "analyzing" | "queued" | "error";
 
 const ANALYZING_LINES = [
   "Pulling frames from your reel…",
@@ -24,11 +24,17 @@ export function UploadFlow({
   signedIn,
   initialPosition,
   proNames,
+  concierge = false,
+  hasReport = false,
 }: {
   signedIn: boolean;
   initialPosition: string | null;
   /** Roster names for the locked report's shuffle on the sign-up step. */
   proNames: string[];
+  /** Beta: film is reviewed by hand (docs/12), so uploads join a queue. */
+  concierge?: boolean;
+  /** The player already has a report (quiz or film) to go back to. */
+  hasReport?: boolean;
 }) {
   const router = useRouter();
   const [stage, setStage] = useState<Stage>("form");
@@ -106,6 +112,10 @@ export function UploadFlow({
       });
       const analyzeData = await analyze.json();
       if (!analyze.ok) throw new Error(analyzeData.error ?? "could not start analysis");
+      if (analyzeData.review === "concierge") {
+        setStage("queued");
+        return;
+      }
 
       setStage("analyzing");
       pollRef.current = setInterval(async () => {
@@ -156,6 +166,13 @@ export function UploadFlow({
             <p className="mt-3 text-soft">
               Tell us where you play and how to spot you, and we&apos;ll do the rest.
             </p>
+            {concierge && (
+              <p className="mt-4 border-l-[3px] border-cobalt pl-3 text-sm text-ink-2">
+                During the beta, every tape is broken down by hand: every take-on, pass, shot and
+                tackle, where it happened, and whether it worked. Free. Your report appears on your
+                dashboard within a couple of days.
+              </p>
+            )}
 
             <div className="mt-8 space-y-5">
               {file ? (
@@ -223,7 +240,7 @@ export function UploadFlow({
                 disabled={!ready}
                 className="pop w-full rounded-lg bg-cobalt px-6 py-3 font-semibold text-on-cobalt transition hover:bg-cobalt-hover disabled:opacity-40"
               >
-                Upload &amp; analyze my film
+                {concierge ? "Upload my film" : <>Upload &amp; analyze my film</>}
               </button>
               <p className="text-center text-sm text-soft">
                 No highlights?{" "}
@@ -233,6 +250,29 @@ export function UploadFlow({
               </p>
             </div>
           </>
+        ) : stage === "queued" ? (
+          <div className="text-center">
+            <p className="label">Got it</p>
+            <h1 className="display mt-3 text-3xl">Your film is with our scout.</h1>
+            <p className="mx-auto mt-3 max-w-sm text-soft">
+              We&apos;ll break down every action and add your film report to your dashboard,
+              usually within a couple of days.
+            </p>
+            {hasReport ? (
+              <Link href="/dashboard" className="btn-primary mt-6">
+                Back to my dashboard
+              </Link>
+            ) : (
+              <>
+                <p className="mx-auto mt-6 max-w-sm text-sm text-ink-2">
+                  While you wait, take the 3-minute self-scout. Your film report gets compared with it.
+                </p>
+                <Link href="/quiz" className="btn-primary mt-4">
+                  Take my self-scout <span className="nudge">→</span>
+                </Link>
+              </>
+            )}
+          </div>
         ) : stage === "uploading" ? (
           <div className="text-center">
             <h1 className="display text-3xl">Uploading your reel…</h1>

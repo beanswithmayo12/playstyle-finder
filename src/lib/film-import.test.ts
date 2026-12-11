@@ -51,3 +51,14 @@ describe("film import format", () => {
     expect(checkFilmImport(off).ok).toBe(false);
   });
 });
+
+describe("film import from a site upload", () => {
+  it("carries the upload's id through", () => {
+    const r = checkFilmImport({ ...good(), assessmentId: "cmabc123def456ghi" });
+    expect(r.ok && r.value.assessmentId).toBe("cmabc123def456ghi");
+  });
+
+  it("rejects an id that isn't one", () => {
+    expect(checkFilmImport({ ...good(), assessmentId: "../../etc" }).ok).toBe(false);
+  });
+});

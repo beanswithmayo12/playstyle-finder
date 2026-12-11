@@ -14,58 +14,80 @@ test set from the roadmap ([docs/09](09-going-live-roadmap.md), Phase 2).
 ## How it fits together
 
 ```
-Player signs up + takes self-scout → sends tape, email, jersey, position
-   → you put the tape in Google Drive
-   → Claude session: cut into frames → log every action → analysis.json
-   → you: npm run film:import -- analysis.json → it's on their dashboard
+Player uploads their tape on the site (same upload page, jersey + position)
+   → it waits in the review queue ("Your film is with our scout")
+   → you: npm run film:pending -- --download  (tape, frames, pre-filled analysis.json)
+   → you put the tape in Google Drive and start a Claude session
+   → Claude: logs every action → finished analysis.json
+   → you: npm run film:import -- analysis.json → the report replaces "in review"
 ```
 
-The automatic pipeline has two jobs: watch the frames and log each action,
-then turn the log into ratings. In concierge mode, a Claude session does the
-first job by hand, and `src/lib/film-scoring.ts` does the second with fixed
-rules (free, and every player is scored the same way).
+Uploading doesn't need the AI API, only storage (Cloudflare R2 on the live
+site; a local folder on your laptop). The automatic pipeline has two jobs:
+watch the frames and log each action, then turn the log into ratings. In
+concierge mode, a Claude session does the first job by hand, and
+`src/lib/film-scoring.ts` does the second with fixed rules (free, and every
+player is scored the same way).
 
 ## One-time setup
 
-1. On the live site, set these environment variables (Vercel → Settings →
-   Environment Variables), then redeploy:
-   - `FILM_REVIEW=concierge`: the upload page tells players how to send
-     their tape instead of uploading it to the AI pipeline.
-   - `FILM_REVIEW_CONTACT`: where they send it, e.g.
-     `@playstylefinder on Instagram` or a contact email.
-2. On your laptop, your `.env` needs the **live site's** `DATABASE_URL` when
-   you import, because the import writes to whichever database it points at.
-   Always run `--dry-run` first.
-3. Optional: if R2 storage is set up, add `reel.videoFile` to the analysis
-   and the import uploads the tape, so each key moment jumps to its clip.
-   Without it, the moments are listed without playback.
+1. **Storage for uploads on the live site:** create a Cloudflare R2 bucket
+   (free up to 10 GB; needs a card on file), add the four `R2_*` values to
+   the site's environment, and in the bucket's CORS settings allow `PUT`
+   and `GET` from your site's address (the browser uploads straight to the
+   bucket). On your laptop, uploads go to `.uploads/` with no setup.
+2. **Turn on concierge mode:** set `FILM_REVIEW=concierge` in the site's
+   environment (Vercel → Settings → Environment Variables) and redeploy.
+   Uploads then wait for review instead of going to the AI.
+3. **Run `npm run db:sync` once** (adds the "in review" status).
+4. On your laptop, `.env` needs the **live site's** `DATABASE_URL` and `R2_*`
+   values when you work the queue, because the commands read and write
+   whichever database and storage it points at. Always dry-run the import
+   first.
 
 ## For each player
 
-1. **They** sign up, take the self-scout, and send you: the tape (up to 3
-   minutes), the email they signed up with, jersey color and number,
-   position, and permission to keep the tape for accuracy testing.
-2. **You** upload the tape to your Google Drive and start a Claude Code
-   session on this repo with a message like:
+1. **They** sign up and upload their tape on the site (up to 3 minutes),
+   with their jersey color, number and position. They see "Your film is with
+   our scout", on the upload page and on their dashboard. Taking the
+   self-scout too gives the film ratings something to merge with.
+2. **You** check the queue and download what's waiting:
 
-   > Concierge film review. Tape: "jordan-highlights.mp4" in my Google
-   > Drive. Player email: jordan@example.com. White jersey, number 7.
-   > Position: winger. Follow docs/12.
+   ```
+   npm run film:pending                 # list the queue, oldest first
+   npm run film:pending -- --download   # tape + frames + analysis.json for each
+   ```
 
-3. **The Claude session** (rules below): downloads the tape into
+   Each tape lands in `.film-review/<player>-<id>/`, and the command prints
+   the message to start a session with.
+3. **You** upload that tape to your Google Drive and start a Claude Code
+   session on this repo with the printed message, like:
+
+   > Concierge film review. Tape: "jordan-k3f9x2.mp4" in my Google Drive.
+   > Assessment: cmx.... Player: jordan@example.com, white #7, position W.
+   > Follow docs/12.
+
+4. **The Claude session** (rules below): downloads the tape into
    `.film-review/`, runs `npm run film:frames -- <tape>`, logs every action,
-   writes `analysis.json`, checks it with the validator, sends you the file,
-   and deletes the tape and frames from the session.
-4. **You** run, on your laptop:
+   writes `analysis.json` with that `assessmentId`, checks it with the
+   validator, sends you the file, and deletes the tape and frames from the
+   session.
+5. **You** run, on your laptop:
 
    ```
    npm run film:import -- analysis.json --dry-run   # check the ratings
    npm run film:import -- analysis.json             # save it
    ```
 
-   The player sees their film report next time they open the dashboard.
-5. Keep `analysis.json` somewhere private (not in git): it's the answer key
+   It completes the player's upload, so their key moments play their own
+   clips, and the "in review" note turns into their film report. Importing
+   the same file twice is refused.
+6. Keep `analysis.json` somewhere private (not in git): it's the answer key
    for the accuracy test. Delete the tape if they ask.
+
+**A tape sent another way** (text, email): skip steps 1–2, leave out
+`assessmentId`, and optionally set `reel.videoFile` to the tape's path so
+the import stores it. The player still needs an account first.
 
 ## Rules for the Claude session
 
@@ -120,6 +142,7 @@ number). If you can't tell it's them, log nothing for that stretch.
 
 ```json
 {
+  "assessmentId": "cmx...",
   "player": { "email": "jordan@example.com", "position": "W" },
   "reel": { "durationSec": 150, "jerseyColor": "white", "jerseyNumber": "7",
             "footage": "Club game, sideline camera, clear view" },
@@ -130,7 +153,8 @@ number). If you can't tell it's them, log nothing for that stretch.
 }
 ```
 
-Positions: `GK CB FB DM CM AM W ST`. `durationSec` is the part analyzed (up
+`assessmentId` comes from `npm run film:pending` (leave it out for a tape
+that wasn't uploaded on the site). Positions: `GK CB FB DM CM AM W ST`. `durationSec` is the part analyzed (up
 to 200). `footage` is one line on the level of play, camera and how much
 the footage limits the analysis.
 
@@ -160,7 +184,7 @@ balances it.
 - It's one reviewer's eye. The Phase 2 test set will show how the automatic
   version compares.
 - The import writes to whichever database `.env` points at. Dry-run first.
-- Without R2, key moments are listed but don't play the clip.
+- The live site needs R2 for uploads (free tier, card on file).
 - When it's time to automate, turn the API on (docs/09, Phase 1) and remove
-  `FILM_REVIEW`. The free scorer can also replace the AI's aggregation step
+  `FILM_REVIEW`. Tapes still in review stay in the queue until imported. The free scorer can also replace the AI's aggregation step
   then, which saves part of the cost of each tape.

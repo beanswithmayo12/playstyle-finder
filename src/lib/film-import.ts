@@ -4,6 +4,9 @@
  * format. `npm run film:import` checks it here, then saves it to the
  * player's account like any film analysis.
  *
+ * Tapes uploaded on the site come with an "assessmentId" (from
+ * `npm run film:pending`), so the analysis completes that upload.
+ *
  * Example:
  * {
  *   "player": { "email": "player@example.com", "position": "W" },
@@ -27,6 +30,8 @@ const OUTCOMES = new Set(["success", "fail", "unclear"]);
 export const MAX_REEL_SEC = 200;
 
 export interface FilmImport {
+  /** The upload this analysis completes (from `npm run film:pending`), if it came from the site. */
+  assessmentId?: string;
   player: { email: string; position: PositionGroup; name?: string };
   reel: {
     durationSec: number;
@@ -104,10 +109,16 @@ export function checkFilmImport(raw: unknown): FilmImportCheck {
     });
   }
 
+  const assessmentId = raw.assessmentId === undefined ? undefined : str(raw.assessmentId);
+  if (assessmentId !== undefined && !/^\w{10,40}$/.test(assessmentId)) {
+    errors.push("assessmentId, when given, must be the id from npm run film:pending.");
+  }
+
   if (errors.length) return { ok: false, errors };
   return {
     ok: true,
     value: {
+      ...(assessmentId ? { assessmentId } : {}),
       player: { email, position, ...(str(p.name) ? { name: str(p.name) } : {}) },
       reel: {
         durationSec: durationSec!,

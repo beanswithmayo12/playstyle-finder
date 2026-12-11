@@ -3,6 +3,7 @@
  * Body: { videoKey, jerseyColor, jerseyNumber, positionGroup }
  * Film is a first-class entry point: the upload form supplies the position,
  * and the athlete profile is created here if the quiz was never taken.
+ * With FILM_REVIEW=concierge, the tape is queued for a hand review instead.
  */
 
 import { NextRequest, NextResponse } from "next/server";
@@ -10,6 +11,7 @@ import { prisma } from "@/lib/db";
 import { inngest } from "@/lib/inngest";
 import { ensureUser } from "@/lib/users";
 import type { PositionGroup } from "@/lib/metrics";
+import { filmReviewMode } from "@/lib/film-review";
 
 const POSITIONS = ["GK", "CB", "FB", "DM", "CM", "AM", "W", "ST"];
 
@@ -42,15 +44,18 @@ export async function POST(req: NextRequest) {
     );
   }
 
+  // Concierge mode (docs/12): the tape waits for a hand review instead of the AI.
+  const concierge = filmReviewMode() === "concierge";
   const assessment = await prisma.assessment.create({
     data: {
       userId: user.id,
       inputType: "VIDEO",
-      status: "PENDING",
+      status: concierge ? "IN_REVIEW" : "PENDING",
       videoKey,
       videoMeta: { jerseyColor: jerseyColor.trim(), jerseyNumber: jerseyNumber.trim() },
     },
   });
+  if (concierge) return NextResponse.json({ assessmentId: assessment.id, review: "concierge" });
 
   try {
     await inngest.send({

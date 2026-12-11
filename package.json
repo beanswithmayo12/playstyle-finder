@@ -17,6 +17,7 @@
     "scout:demo": "tsx scripts/demo-scout-ratings.ts",
     "film:frames": "tsx scripts/film-frames.ts",
     "film:import": "tsx scripts/import-film.ts",
+    "film:pending": "tsx scripts/film-pending.ts",
     "db:sync": "prisma db push && prisma generate && prisma db seed"
   },
   "dependencies": {

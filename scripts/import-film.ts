@@ -36,11 +36,21 @@ async function main() {
   if (!check.ok) {
     throw new Error(`The analysis file has problems:\n- ${check.errors.join("\n- ")}`);
   }
-  const { player, reel, events } = check.value;
+  const { player, reel, events, assessmentId } = check.value;
 
   const user = await prisma.user.findUnique({ where: { email: player.email }, include: { profile: true } });
   if (!user) {
     throw new Error(`No account for ${player.email}. Ask them to sign up first (taking the self-scout is enough).`);
+  }
+  // A tape uploaded on the site: complete that upload (it already has the video).
+  const upload = assessmentId ? await prisma.assessment.findUnique({ where: { id: assessmentId } }) : null;
+  if (assessmentId) {
+    if (!upload || upload.userId !== user.id) {
+      throw new Error(`Upload ${assessmentId} doesn't belong to ${player.email}. Check the id from npm run film:pending.`);
+    }
+    if (upload.status !== "IN_REVIEW") {
+      throw new Error(`Upload ${assessmentId} isn't waiting for review (status: ${upload.status}).`);
+    }
   }
 
   const film = scoreFilm(events, player.position, reel.durationSec);
@@ -70,8 +80,8 @@ async function main() {
   }
 
   // Keep the tape, if given, so each key moment can jump to its clip.
-  let videoKey: string | undefined;
-  if (reel.videoFile) {
+  let videoKey: string | undefined = upload?.videoKey ?? undefined;
+  if (!videoKey && reel.videoFile) {
     if (!existsSync(reel.videoFile)) throw new Error(`reel.videoFile not found: ${reel.videoFile}`);
     const data = await readFile(reel.videoFile);
     videoKey = `reels/${user.id}/concierge-${Date.now()}${path.extname(reel.videoFile) || ".mp4"}`;
@@ -97,21 +107,21 @@ async function main() {
     update: { positionGroup: player.position },
   });
 
-  const assessment = await prisma.assessment.create({
-    data: {
-      userId: user.id,
-      inputType: quiz ? "HYBRID" : "VIDEO",
-      status: "PROCESSING",
-      videoKey,
-      videoMeta: {
-        jerseyColor: reel.jerseyColor,
-        jerseyNumber: reel.jerseyNumber,
-        durationSec: reel.durationSec,
-        footage: reel.footage,
-      },
-      modelInfo: { scoring: FILM_SCORING_VERSION, analyzedBy: "concierge" },
+  const data = {
+    inputType: quiz ? ("HYBRID" as const) : ("VIDEO" as const),
+    status: "PROCESSING" as const,
+    videoKey,
+    videoMeta: {
+      jerseyColor: reel.jerseyColor,
+      jerseyNumber: reel.jerseyNumber,
+      durationSec: reel.durationSec,
+      footage: reel.footage,
     },
-  });
+    modelInfo: { scoring: FILM_SCORING_VERSION, analyzedBy: "concierge" },
+  };
+  const assessment = upload
+    ? await prisma.assessment.update({ where: { id: upload.id }, data })
+    : await prisma.assessment.create({ data: { userId: user.id, ...data } });
   const outcome = await completeAssessment({
     assessmentId: assessment.id,
     position: player.position,

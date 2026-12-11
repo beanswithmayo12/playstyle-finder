@@ -134,6 +134,7 @@ enum AssessmentStatus {
   PROCESSING
   COMPLETE
   FAILED
+  IN_REVIEW // concierge mode: an uploaded tape waiting for a hand review (docs/12)
 }
 
 // ──────────────────────────── Pro Players ────────────────────────────

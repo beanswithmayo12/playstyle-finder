@@ -16,6 +16,8 @@ export interface MatchDashboardProps {
   reveal: boolean;
   filmVerified: boolean;
   filmProcessing: boolean;
+  /** Concierge mode: an uploaded tape is waiting for a hand review. */
+  filmInReview: boolean;
   athleteName: string;
   positionLabel: string;
   reportDate: string;
@@ -203,6 +205,11 @@ export function MatchDashboard(props: MatchDashboardProps) {
           Your film is being analyzed. This report updates automatically when it finishes.
         </p>
       )}
+      {props.filmInReview && (
+        <p className="mt-3 font-mono text-sm text-soft">
+          Your film is with our scout. Your film report will appear here, usually within a couple of days.
+        </p>
+      )}
 
       {props.scouted.reminders.due && <RerateBanner link={props.scouted.link} />}
 
@@ -252,7 +259,7 @@ export function MatchDashboard(props: MatchDashboardProps) {
                   let you jump straight to each one. Film also verifies your match.
                 </p>
               </div>
-              {!props.filmProcessing && (
+              {!props.filmProcessing && !props.filmInReview && (
                 <Link href="/upload" className="pop self-start bg-film-accent px-5 py-3 font-semibold text-film transition hover:opacity-90">
                   Upload highlights
                 </Link>

@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { redirect } from "next/navigation";
 import { auth } from "@clerk/nextjs/server";
 import { prisma } from "@/lib/db";
@@ -54,11 +55,18 @@ export default async function DashboardPage({
     select: { id: true },
   });
 
+  // Concierge mode: an uploaded tape waiting for a hand review (no time limit).
+  const inReview = await prisma.assessment.findFirst({
+    where: { userId: user.id, status: "IN_REVIEW" },
+    select: { id: true },
+  });
+
   const assessment = user.assessments[0];
   const match = assessment?.match;
   if (!assessment || !match) {
     // Film-first athletes have no match until their first reel finishes.
     if (pendingVideo) return <FilmProcessing />;
+    if (inReview) return <FilmInReview />;
     redirect("/");
   }
 
@@ -158,6 +166,7 @@ export default async function DashboardPage({
         reveal={reveal === "1"}
         filmVerified={assessment.inputType !== "QUESTIONNAIRE"}
         filmProcessing={!!pendingVideo}
+        filmInReview={!!inReview}
         athleteName={user.profile?.displayName ?? "Player"}
         positionLabel={positionLabel}
         reportDate={reportDate}
@@ -170,6 +179,23 @@ export default async function DashboardPage({
         scouted={scoutedPanel}
       />
     </>
+  );
+}
+
+/** Concierge mode (docs/12): the tape is waiting for a hand review. */
+function FilmInReview() {
+  return (
+    <main className="flex min-h-screen flex-col items-center justify-center px-6 text-center">
+      <p className="label">Film · in review</p>
+      <h1 className="display mt-3 text-3xl">Your film is with our scout.</h1>
+      <p className="mt-3 max-w-sm text-soft">
+        We&apos;re breaking down every action on your tape. Your report appears here, usually
+        within a couple of days.
+      </p>
+      <Link href="/quiz" className="btn-primary mt-6">
+        Take the self-scout while you wait
+      </Link>
+    </main>
   );
 }
 
