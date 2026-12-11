@@ -5,7 +5,7 @@ each step, why, and the commit that made it happen. I built it with Claude
 Code as a pair programmer. The calls about what to build, what to cut and
 how it should feel were mine, and this log is a record of them.
 
-**July 28 – November 19, 2026 · 43 commits on `claude/soccer-playstyle-matching-saas-mplk26`**
+**July 28 – December 11, 2026 · 45 commits on `claude/soccer-playstyle-matching-saas-mplk26`**
 
 ## At a glance
 
@@ -28,6 +28,7 @@ how it should feel were mine, and this log is a record of them.
 | Nov 19 | Scouted by others: coaches and teammates rate you | [8291df6] [5a47a84] |
 | Nov 19 | Fake ratings to preview it, and a fairer comparison | [cd690ff] |
 | Nov 19 | The scouted match takes the headline | [12211b0] |
+| Dec 11 | Concierge film: real film reports for $0 | [601efa8] |
 
 ---
 
@@ -336,6 +337,43 @@ Every page that shows a scouted match (dashboard, recruiting profile, share
 link, programs) now works it out in one place, so they can never disagree.
 ([12211b0])
 
+## 20. Concierge film: real film reports for $0 · Dec 11
+
+I asked what I actually need to pay for. The answer was nothing yet:
+everything I'd built runs on free plans. Money only starts with real film
+analysis (about $0.20–0.40 a tape through the AI) and when I start
+charging (Vercel Pro and Stripe's cut). It also corrected something from
+earlier: reminder emails don't need a paid service, just a domain.
+
+Then I wanted to see film work for real, with my own highlight tape. I
+asked whether I could send a YouTube link; that won't work (the video
+can't be pulled from YouTube), so tapes go through Google Drive. Then I
+asked the bigger question: could Claude itself be the main AI source? Not
+as the engine behind the website, since a chat session only runs while
+I'm in it and the website needs something it can call any time. But it
+can do the work by hand. So I decided to do exactly that for the first
+10–20 players, for free: "concierge mode." Do the work by hand, prove
+people want it, then pay to automate it. Every tape reviewed this way
+also becomes an answer key for testing the automatic version later.
+
+What got built:
+- **A free film scorer** that turns a log of actions into the 12 ratings
+  with fixed rules (like the quiz table), then merges them with the
+  self-scout the same way the automatic pipeline does.
+- **A real heat map:** each logged action can say where on the pitch it
+  happened, and the map is built from those spots, labeled "From your film."
+- **Two commands:** one cuts a tape into frames every 2 seconds, and one
+  imports a finished analysis into a player's account (with a dry run
+  first).
+- **A beta upload page** that tells players how to send me their tape.
+- **A runbook** (`docs/12-concierge-film.md`) with the exact logging rules,
+  so every session logs every player the same way.
+
+I tested it end to end with a generated test video and a sample analysis:
+the dashboard shows "film-verified," the heat map is built from the logged
+spots, and the film page plays the tape with every moment listed. My own
+tape is next. ([601efa8])
+
 ---
 
 ## Patterns in how I worked
@@ -353,10 +391,11 @@ The full plan is in [09-going-live-roadmap.md](09-going-live-roadmap.md). In sho
 
 - A phone layout (next up: first users will come from TikTok and Instagram links)
 - A free public beta, so my first 5 players can use the real quiz and send their scouting links
+- Review the first 10–20 tapes by hand (concierge mode), starting with my own
 - An AI check on scouting comments and re-rate reminder emails, once there's money
 - Turn on the real AI for film, once there's money for it
-- Build a labeled test set of real reels and measure film accuracy
-- Heat maps built from real film
+- Build a labeled test set of real reels and measure film accuracy (the concierge tapes are the start of it)
+- Heat maps from real film for everyone, once the AI tags locations
 - Pro ratings from real match stats, and a coach review of the programs
 - Legal basics, then launch
 - A custom model trained on real user film, once there's enough of it
@@ -397,3 +436,4 @@ The full plan is in [09-going-live-roadmap.md](09-going-live-roadmap.md). In sho
 [5a47a84]: https://github.com/beanswithmayo12/playstyle-finder/commit/5a47a84
 [cd690ff]: https://github.com/beanswithmayo12/playstyle-finder/commit/cd690ff
 [12211b0]: https://github.com/beanswithmayo12/playstyle-finder/commit/12211b0
+[601efa8]: https://github.com/beanswithmayo12/playstyle-finder/commit/601efa8
